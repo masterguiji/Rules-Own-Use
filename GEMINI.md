@@ -1,0 +1,117 @@
+# GEMINI.md — Rules-Own-Use 仓库维护规范
+
+本文件为 AI Agent（Antigravity / Gemini CLI / Jules 等）操作本仓库时的强制行为准则。执行任何修改、校验或提交前，必须先完整遵循以下约束。
+
+---
+
+## 1. 公开仓库与零敏感信息红线（最高优先级）
+
+本仓库为客户端（Shadowrocket 等）直接拉取 Raw 订阅链接使用，**必须始终保持 Public（公开）状态**。
+
+- **严禁建议将仓库设为 Private**，也不得引入需要鉴权才能读取的外部规则路径。
+- **严禁向本仓库任何文件写入或提交敏感凭据**，包括但不限于：
+  - 服务器公网 IP、个人代理域名、入站端口、节点订阅 URL
+  - UUID、密码、Reality PublicKey / PrivateKey / ShortId、WireGuard 密钥、API Token
+  - 个人隐私信息、路由器后台密码、完整未脱敏的路由器配置文件
+- **路由器配置脱敏红线**：`config/` 目录下的 OpenWrt / Passwall 2 配置文件**仅允许保留 `config shunt_rules`（分流规则）区块**。如在待提交内容或历史文件中检测到 `config nodes`、`config subscribe_list`、`vless://`、`vmess://`、`ss://`、`trojan://` 等字样，**必须立即中止提交并向用户发出高危告警**。
+
+---
+
+## 2. 仓库目录结构
+
+> 注：操作前请先扫描实际目录树；如仓库新增或重命名了文件，请在确认后同步更新本节。
+
+| 路径 | 用途 | 格式要求 |
+| :--- | :--- | :--- |
+| `config-shadowrocket` | Shadowrocket 主配置文件 | 标准 INI 风格，单节点直出架构 |
+| `USA-SS.list` | 自定义美国本土银行、券商、FICO 征信、报税及反欺诈/KYC 规则集 | 纯 `DOMAIN-SUFFIX,<domain>` |
+| `config/passwall2` | OpenWrt Passwall 2 脱敏分流规则（可选维护） | 仅限 UCI `config shunt_rules` 区块 |
+| `GEMINI.md` | 本仓库维护与安全约束文档 | Markdown（严禁包含任何敏感信息） |
+
+---
+
+## 3. 网络架构与不可违背的约束
+
+- **单节点架构**：仅面向单一美国出口节点（服务端已配置 WARP 出口分流），客户端统一使用 `PROXY` 策略，底部以 `FINAL,PROXY` 兜底。
+  - **禁止**引入多节点机场 `[Proxy Group]`（如 `HongKong`、`Singapore`、`url-test` 等策略组）。
+- **核心保障场景**：
+  - 美区 AI：Gemini、NotebookLM、Claude、OpenAI 等
+  - 北美流媒体：Netflix、Disney+、HBO / Max、Hulu、Peacock、Paramount+、Prime Video、Spotify、Apple TV+ 等
+  - 美国本土金融：银行、信用卡、券商、FICO 与三大征信局、税务及反欺诈/KYC 基础设施
+- **明确排除项（禁止擅自添加）**：
+  - **不启用去广告规则**：不要添加 `Reject.list` 或任何广告拦截列表。
+  - **不代理微软常规流量**：不要添加 `Microsoft.list`（GitHub 与 AI 流量已分别由 `Github.list` 和 `AI.list` 覆盖，保持 Office / OneDrive / 系统更新直连）。
+  - **不将苹果服务导向香港或国内 CDN**：不要把 `AppleServers.list` 指向香港组，不要在 `[Host]` 中写入金山 CDN（`ks-cdn.com`）劫持 App Store。
+  - **不破坏 Apple Intelligence 分流**：不要把 `sequoia.apple.com`、`sequoia.siri.apple.com`、`seed-sequoia.siri.apple.com` 加入 `skip-proxy`。
+
+---
+
+## 4. 分文件技术规范
+
+### 4.1 `config-shadowrocket`
+- **`[General]` 防泄漏基线（必须保留）**：
+  - `ipv6 = false`、`prefer-ipv6 = false`
+  - `hijack-dns = *:53`、`block-quic = all-proxy`、`udp-policy-not-supported-behaviour = REJECT`
+  - `dns-fallback-system = false`、`dns-direct-system = false`、`dns-direct-fallback-proxy = false`
+  - `dns-server` 保持纯 IP 字面量 DoH（`https://223.5.5.5/dns-query, https://1.1.1.1/dns-query`），避免域名型 DoH 产生引导解析延迟
+  - `always-real-ip` 必须保留 Netflix（`*.prod.cloud.netflix.com`、`appboot.netflix.com`、`*-appboot.netflix.com`）与 `stun.l.google.com`
+- **上游规则源规范**：
+  - 优先使用 `Repcz/Tool` 的 `X` 分支，链接统一写为标准 Raw 直链格式：`https://raw.githubusercontent.com/Repcz/Tool/refs/heads/X/Shadowrocket/Rules/<Name>.list`（避免 `github.com/.../raw/...` 的 302 重定向）。
+  - 禁止回退到已停更的 `blackmatrix7/ios_rule_script`。
+- **规则顺序与 Fake-IP 保护（严格遵守）**：
+  1. 顶部核心兜底 `DOMAIN-SUFFIX`（NotebookLM：`notebooklm.google`、`notebooklm.google.com`、`notebook.google.com`、`labs.google`；北美流媒体：`hulu.com`、`peacocktv.com`、`paramountplus.com`、`max.com`）
+  2. 自定义美国金融规则（`USA-SS.list`）
+  3. 主流海外 / AI / 流媒体 / 苹果美区 `RULE-SET`（全部 `PROXY`）
+  4. IP / DNS 泄漏检测域名（`PROXY`）
+  5. 国内直连与局域网规则（`Direct.list`、`Lan.list`、`GEOIP,CN,DIRECT`）——**必须排在全部 `PROXY` 规则之后**，禁止提前触发本地 DNS 解析污染 Fake-IP
+  6. `FINAL,PROXY`
+- **`[URL Rewrite]`**：保持严格正则转义（如 `^https?://(www\.)?g\.cn`）。
+
+### 4.2 `USA-SS.list`
+- **格式统一**：仅使用 `DOMAIN-SUFFIX,<lowercase-domain>`，保持 LF（`\n`）换行，无尾随空格。
+- **严禁冗余**：已有父域名 `DOMAIN-SUFFIX,example.com` 时，禁止再添加 `DOMAIN,www.example.com` 或 `DOMAIN-SUFFIX,login.example.com` 等子域名。
+- **保留风控与资产域名**：维护时不得误删大行静态资源 CDN 及反欺诈/KYC/征信域名（如 `chasecdn.com`、`bac-assets.com`、`wellsfargomedia.com`、`aexp-static.com`、`online-metrix.net`、`threatmetrix.com`、`withpersona.com`、`socure.com`、`fico.com`、`myfico.com`、`chexsystems.com`、`lexisnexis.com` 等）。
+- **多端兼容**：保持干净格式，确保去掉 `DOMAIN-SUFFIX,` 前缀后即可直接粘贴至 OpenWrt Passwall 2 使用。
+
+### 4.3 `config/passwall2`（如存在）
+- 仅包含 `config shunt_rules` 区块；所有 `geosite:` 标签必须严格兼容最新 `Loyalsoldier/v2ray-rules-dat` 与 `v2fly/domain-list-community`（例如使用 `geosite:anthropic`、`geosite:category-media-cn`、`geosite:category-gov-cn`、`geosite:apple`、`geosite:apple-cn`，不使用非标准细分标签）。
+
+---
+
+## 5. Agent 标准校验流程（每次修改前/后必跑）
+
+在沙盒终端修改文件后，提交 Commit 或创建 PR 前必须依次执行以下检查：
+
+1. **敏感信息扫描（必须通过）**：
+   ```bash
+   grep -rnE '(config[[:space:]]+nodes|config[[:space:]]+subscribe_list|vless://|vmess://|trojan://|ss://|PrivateKey|PublicKey|ShortId|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})' . --exclude-dir=.git --exclude=GEMINI.md
+   ```
+   *要求*：必须无任何匹配输出（退出码为 1）。
+
+2. **远程 `RULE-SET` 链接连通性校验**：
+   ```bash
+   grep -oE 'https://[^, ]+' config-shadowrocket | sort -u | while read -r url; do
+     code=$(curl -sSL -o /dev/null -w '%{http_code}' --max-time 15 "$url")
+     echo "$code $url"
+   done
+   ```
+   *要求*：所有链接均返回 `200`；如出现 `404` 或超时，先核实上游分支是否更名或停更，再提出替代方案。
+
+3. **`USA-SS.list` 语法、重复与换行校验**：
+   ```bash
+   # 检查是否存在 CRLF、非 DOMAIN-SUFFIX 规则、大写字母或重复项
+   grep -n $'\r' USA-SS.list || true
+   grep -vnE '^(#|$|DOMAIN-SUFFIX,[a-z0-9.-]+$)' USA-SS.list || true
+   grep -E '^DOMAIN-SUFFIX,' USA-SS.list | sort | uniq -d
+   ```
+   *要求*：三条检查均无异常输出。
+
+4. **规则顺序校验**：
+   确认 `config-shadowrocket` 中 `Direct.list`、`Lan.list` 与 `GEOIP,CN,DIRECT` 的行号全部大于最后一条 `PROXY` 规则的行号（`FINAL,PROXY` 除外）。
+
+---
+
+## 6. 提交与交付规范
+
+- **默认采用 PR 或先展示 Diff 供人工确认**，未经明确授权不要直接向 `main` 分支强制推送（Force Push）。
+- 汇报改动时保持简洁：先给结论，再按“高优先级修复 / 域名增补 / 清理优化”列出变更摘要及上述 4 项校验结果。
