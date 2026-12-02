@@ -1,0 +1,336 @@
+# OpenWrt Passwall 2 脱敏分流规则（仅保留 UCI config shunt_rules 区块）
+# 配合路由器端 LuCI 推荐设置：
+#   1. Xray / sing-box 开启流量嗅探覆盖目标（sniffing_override_dest='1'），保障远端 WARP 按域名分流
+#   2. 落地节点关闭 tls_allowInsecure（设为 '0'），raw + xtls-rprx-vision 节点禁用 xmux 并开启 uTLS
+#   3. 禁用路由器公网 IPv6 或开启 ipv6_tproxy，防止 IPv6 旁路泄漏
+#   4. 在分流总节点中将 AppleUpdate 绑定为直连（_direct）、QUIC 绑定为黑洞（_blackhole）
+
+config shunt_rules 'USAI'
+	option remarks 'USAI'
+	option network 'tcp'
+	option domain_list 'geosite:openai
+geosite:anthropic
+geosite:google-gemini
+gemini.google.com
+notebooklm.google
+notebooklm.google.com
+notebook.google.com
+labs.google
+aistudio.google.com
+generativelanguage.googleapis.com
+claude.ai
+claude.com
+chatgpt.com
+perplexity.ai
+x.ai
+grok.com
+copilot.microsoft.com
+pixomi.ai'
+
+config shunt_rules 'USTV'
+	option remarks 'USTV'
+	option network 'tcp'
+	option domain_list 'geosite:netflix
+geosite:hbo
+geosite:disney
+hulu.com
+hulustream.com
+huluim.com
+peacocktv.com
+paramountplus.com
+cbsivideo.com
+cbsaavideo.com
+pplusstatic.com
+primevideo.com
+spotify.com'
+
+config shunt_rules 'USBanks'
+	option remarks 'USBanks'
+	option network 'tcp'
+	option domain_list 'chase.com
+chasecdn.com
+jpmorgan.com
+jpmorganchase.com
+jpmorganfunds.com
+jpms.com
+bankofamerica.com
+bac.com
+bac-assets.com
+bofa.com
+ml.com
+merrilledge.com
+merrilllynch.com
+wellsfargo.com
+wf.com
+wellsfargomedia.com
+wfadvisors.com
+wellsfargoadvisors.com
+wfmortgage.com
+citi.com
+citibank.com
+citibankonline.com
+citigroup.com
+citicards.com
+citimortgage.com
+accountonline.com
+usbank.com
+usbancorp.com
+elavon.com
+elanfinancialservices.com
+myaccountaccess.com
+truist.com
+bbt.com
+suntrust.com
+lightstream.com
+pnc.com
+pncbank.com
+pncmortgage.com
+capitalone.com
+capital1.com
+capitalone360.com
+capitaloneinvesting.com
+discover.com
+discoverbank.com
+discovercard.com
+dfs.com
+goldmansachs.com
+gs.com
+marcus.com
+marcusbygoldmansachs.com
+tdbank.com
+td.com
+bmo.com
+bmoharris.com
+hsbc.com
+hsbcusa.com
+santanderbank.com
+eastwestbank.com
+cathaybank.com
+53.com
+fifththird.com
+comerica.com
+key.com
+keybank.com
+keybanksolutions.com
+huntington.com
+huntingtonbank.com
+cadencebank.com
+regions.com
+regionsbank.com
+mtb.com
+mandtbank.com
+citizensbank.com
+citizensaccess.com
+ally.com
+allycreditcard.com
+americanexpress.com
+amex.com
+aexp.com
+aexp-static.com
+synchronybank.com
+synchrony.com
+mysynchrony.com
+syf.com
+svb.com
+firstcitizens.com
+firstcitizensbancshares.com
+cit.com
+sofi.com
+sofibank.com
+chime.com
+chimebank.com
+varomoney.com
+varobank.com
+current.com
+axosbank.com
+axos.com
+lendingclub.com
+mercury.com
+relayfi.com
+brex.com
+ramp.com
+bilt.com
+biltrewards.com
+barclaysus.com
+barclaycardus.com
+barclays.com
+comenity.com
+comenitybank.com
+comenity.net
+bread.com
+breadfinancial.com
+breadpayments.com
+navyfederal.org
+nfcu.org
+usaa.com
+usaabank.com
+pentagonfcu.org
+penfed.org
+alliantcreditunion.org
+alliantcreditunion.com
+firsttechfed.com
+schwab.com
+charlesschwab.com
+schwabbank.com
+schwabcdn.com
+thinkorswim.com
+tdameritrade.com
+fidelity.com
+fidelityinvestments.com
+fmr.com
+401k.com
+netbenefits.com
+vanguard.com
+vanguardinstitutional.com
+morganstanley.com
+etrade.com
+ms.com
+troweprice.com
+edwardjones.com
+robinhood.com
+interactivebrokers.com
+ibkr.com
+firstrade.com
+webull.com
+wealthfront.com
+betterment.com
+empower.com
+tiaa.org
+principal.com
+treasurydirect.gov
+zellepay.com
+zelle.com
+earlywarning.com
+plaid.com
+finicity.com
+yodlee.com
+akoya.com
+mx.com
+mastercard.com
+visa.com
+cardinalcommerce.com
+stripe.com
+stripe.network
+paypal.com
+paypalobjects.com
+venmo.com
+cash.app
+wise.com
+payoneer.com
+airwallex.com
+squareup.com
+online-metrix.net
+threatmetrix.com
+iesnare.com
+iovation.com
+kount.net
+forter.com
+sift.com
+withpersona.com
+socure.com
+jumio.com
+onfido.com
+alloy.com
+fico.com
+myfico.com
+experian.com
+equifax.com
+transunion.com
+innovis.com
+annualcreditreport.com
+chexsystems.com
+lexisnexis.com
+lexisnexisrisk.com
+creditkarma.com
+intuit.com
+turbotax.com
+quickbooks.com
+hrblock.com
+freetaxusa.com
+taxact.com
+eftps.gov
+id.me
+login.gov
+usps.com
+fdic.gov
+ffiec.gov
+occ.gov
+federalreserve.gov
+irs.gov
+ssa.gov'
+
+config shunt_rules 'AppleUpdate'
+	option remarks 'AppleUpdate'
+	option network 'tcp,udp'
+	option domain_list 'geosite:apple-update'
+
+config shunt_rules 'USA'
+	option remarks 'USA'
+	option network 'tcp'
+	option domain_list 'geosite:google
+geosite:amazon
+geosite:apple'
+
+config shunt_rules 'HongKong'
+	option remarks 'HongKong'
+	option network 'tcp'
+	option domain_list 'elsanow.io
+elsaspeak.com
+elsanow.co
+tinkercad.com
+onshape.com
+ixl.com
+poshenloh.com
+artofproblemsolving.com
+canva.com
+canva.me
+canva-assets.com'
+
+config shunt_rules 'Direct'
+	option remarks 'Direct'
+	option network 'tcp,udp'
+	option ip_list 'geoip:private
+geoip:cn
+114.114.114.114
+114.114.115.115
+223.5.5.5
+223.6.6.6
+119.29.29.29
+180.76.76.76'
+	option domain_list 'geosite:cn
+geosite:tencent
+geosite:alibaba
+geosite:xiaomi
+geosite:pinduoduo
+geosite:baidu
+geosite:onedrive
+microsoft.com
+office.com
+office365.com
+office.net
+windowsupdate.com
+openwrt.ai
+dianxiaomi.com
+worldfirst.com.cn
+worldfirst.com
+dyndns.com
+steamcontent.com
+dl.steam.clngaa.com
+dl.steam.ksyna.com
+st.dl.bscstorage.net
+st.dl.eccdnx.com
+st.dl.pinyuncloud.com
+cdn.mileweb.cs.steampowered.com.8686c.com
+cdn-ws.content.steamchina.com
+cdn-qc.content.steamchina.com
+cdn-ali.content.steamchina.com
+epicgames-download1-1251447533.file.myqcloud.com
+canada.ca
+gc.ca
+vfsglobal.com
+usvisascheduling.com'
+
+config shunt_rules 'QUIC'
+	option remarks 'QUIC'
+	option port '443'
+	option network 'udp'

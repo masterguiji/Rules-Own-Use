@@ -1,5 +1,5 @@
 # NAME: ➠USA
-# USBank.list
+# USA-SS.list
 # Shadowrocket Rule-Set: US Banks, Credit, FICO, Tax & Financial Infrastructure
 # Last Updated: 2026-12-01
 # Usage: RULE-SET,https://raw.githubusercontent.com/masterguiji/Rules-Own-Use/refs/heads/main/USA-SS.list,PROXY
@@ -72,6 +72,7 @@ DOMAIN-SUFFIX,capitaloneinvesting.com
 DOMAIN-SUFFIX,discover.com
 DOMAIN-SUFFIX,discoverbank.com
 DOMAIN-SUFFIX,discovercard.com
+DOMAIN-SUFFIX,dfs.com
 
 # Goldman Sachs / Marcus
 DOMAIN-SUFFIX,goldmansachs.com
@@ -83,6 +84,7 @@ DOMAIN-SUFFIX,marcusbygoldmansachs.com
 DOMAIN-SUFFIX,tdbank.com
 DOMAIN-SUFFIX,td.com
 DOMAIN-SUFFIX,bmo.com
+DOMAIN-SUFFIX,bmoharris.com
 DOMAIN-SUFFIX,hsbc.com
 DOMAIN-SUFFIX,hsbcusa.com
 DOMAIN-SUFFIX,santanderbank.com
@@ -175,8 +177,13 @@ DOMAIN-SUFFIX,firsttechfed.com
 DOMAIN-SUFFIX,schwab.com
 DOMAIN-SUFFIX,charlesschwab.com
 DOMAIN-SUFFIX,schwabbank.com
+DOMAIN-SUFFIX,schwabcdn.com
+DOMAIN-SUFFIX,thinkorswim.com
+DOMAIN-SUFFIX,tdameritrade.com
 DOMAIN-SUFFIX,fidelity.com
 DOMAIN-SUFFIX,fidelityinvestments.com
+DOMAIN-SUFFIX,fmr.com
+DOMAIN-SUFFIX,401k.com
 DOMAIN-SUFFIX,netbenefits.com
 DOMAIN-SUFFIX,vanguard.com
 DOMAIN-SUFFIX,vanguardinstitutional.com
@@ -211,6 +218,7 @@ DOMAIN-SUFFIX,akoya.com
 DOMAIN-SUFFIX,mx.com
 DOMAIN-SUFFIX,mastercard.com
 DOMAIN-SUFFIX,visa.com
+DOMAIN-SUFFIX,cardinalcommerce.com
 DOMAIN-SUFFIX,stripe.com
 DOMAIN-SUFFIX,stripe.network
 DOMAIN-SUFFIX,paypal.com
@@ -223,8 +231,16 @@ DOMAIN-SUFFIX,airwallex.com
 DOMAIN-SUFFIX,squareup.com
 DOMAIN-SUFFIX,online-metrix.net
 DOMAIN-SUFFIX,threatmetrix.com
+DOMAIN-SUFFIX,iesnare.com
+DOMAIN-SUFFIX,iovation.com
+DOMAIN-SUFFIX,kount.net
+DOMAIN-SUFFIX,forter.com
+DOMAIN-SUFFIX,sift.com
 DOMAIN-SUFFIX,withpersona.com
 DOMAIN-SUFFIX,socure.com
+DOMAIN-SUFFIX,jumio.com
+DOMAIN-SUFFIX,onfido.com
+DOMAIN-SUFFIX,alloy.com
 
 # ============================================================
 # FICO, CREDIT BUREAUS, TAX, MAIL & US REGULATORS
@@ -245,6 +261,9 @@ DOMAIN-SUFFIX,intuit.com
 DOMAIN-SUFFIX,turbotax.com
 DOMAIN-SUFFIX,quickbooks.com
 DOMAIN-SUFFIX,hrblock.com
+DOMAIN-SUFFIX,freetaxusa.com
+DOMAIN-SUFFIX,taxact.com
+DOMAIN-SUFFIX,eftps.gov
 DOMAIN-SUFFIX,id.me
 DOMAIN-SUFFIX,login.gov
 DOMAIN-SUFFIX,usps.com
