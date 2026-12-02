@@ -75,7 +75,18 @@
 - **多端兼容**：保持干净格式，确保去掉 `DOMAIN-SUFFIX,` 前缀后即可直接粘贴至 OpenWrt Passwall 2 使用。
 
 ### 4.3 `config/passwall2`（如存在）
-- 仅包含 `config shunt_rules` 区块；所有 `geosite:` 标签必须严格兼容最新 `Loyalsoldier/v2ray-rules-dat` 与 `v2fly/domain-list-community`（例如使用 `geosite:anthropic`、`geosite:google-gemini`、`geosite:apple`、`geosite:apple-update`、`geosite:onedrive`，不使用失效标签）。
+- **文件脱敏与格式**：仅包含标准 UCI `config shunt_rules` 区块，严禁写入非 UCI 文本头、`config global*` 或 `config nodes`。
+- **双端同步约束**：`USBanks` 域名列表必须与 `USA-SS.list` 保持 100% 同步；维护美国金融/风控/税务域名时两处同步增删。
+- **分流顺序与协议约束（严格遵守）**：
+  1. 规则顺序固定为：`USAI` → `USTV` → `USBanks` → `AppleUpdate` → `USA` → `HongKong` → `Direct` → `QUIC`
+  2. `AppleUpdate`（`geosite:apple-update`）**必须排在 `USA`（`geosite:apple`）之前**并绑定 `_direct`，防止苹果系统更新域名被 `geosite:apple` 截胡
+  3. `QUIC`（`udp/443` → `_blackhole`）**必须排在 `Direct` 之后**，且前置代理规则（`USAI`/`USTV`/`USBanks`/`USA`/`HongKong`）设为 `network 'tcp'`，避免误杀国内直连 QUIC，同时阻断海外代理 QUIC 回退 TCP
+  4. 所有 `geosite:` 标签必须严格兼容最新 `Loyalsoldier/v2ray-rules-dat` 与 `v2fly/domain-list-community`（例如使用 `geosite:anthropic`、`geosite:google-gemini`、`geosite:apple`、`geosite:apple-update`、`geosite:onedrive`，不使用失效标签）
+- **路由器端配套运行基线（仅在路由器本地 UCI / LuCI 维护，严禁写入本仓库）**：
+  - **嗅探覆盖目标**：开启 `passwall2.@global_xray[0].sniffing_override_dest='1'`（及 sing-box 的 `sniff_override_destination='1'`），避免 `routeOnly: true` 导致远端服务端基于域名的 WARP 出口分流失效或直连污染 IP
+  - **DNS 与 IPv6 防泄漏**：在无公网 IPv6 环境下（`ip -6 addr show scope global` 输出为空）固定 `passwall2.@global[0].direct_dns_query_strategy='UseIPv4'`；若宽带下发了公网 IPv6，需在 LAN 关闭 RA/DHCPv6 下发或启用 `ipv6_tproxy='1'`
+  - **分流绑定与节点参数**：在分流总节点中绑定 `AppleUpdate='_direct'`、`QUIC='_blackhole'`；`raw + xtls-rprx-vision` 节点关闭冲突的 `xmux` 并开启 `utls='1'`（`fingerprint='chrome'`）；仅在服务端部署正规 CA 证书且域名与 SNI 一致时才关闭 `tls_allowInsecure`（自签证书严禁关闭）
+  - **多台同构路由器同步策略**：系统、节点及设备 ACL 完全一致时，直接导出/恢复 Passwall 2 备份即可（完整包含 `global`、DNS 策略、嗅探参数与全部分流规则）；若备用路由器存在独立节点或设备 ACL，则在终端用兼容 BusyBox `ash` 的 UCI 脚本仅替换 `shunt_rules`（先自动备份原配置，替换后跑 `uci show passwall2` 语法校验，失败自动回滚），恢复后统一检查 `geosite.dat` 版本与 `ip -6 addr show scope global` 状态。
 
 ---
 
@@ -109,6 +120,9 @@
 
 4. **规则顺序校验**：
    确认 `config-shadowrocket` 中 `Direct.list`、`ChinaDomain.list`、`Lan.list` 与 `GEOIP,CN,DIRECT` 的行号全部大于最后一条 `PROXY` 规则的行号（`FINAL,PROXY` 除外）。
+
+5. **`config/passwall2` 脱敏、顺序与双端同步校验**：
+   确认 `config/passwall2` 仅包含 `config shunt_rules` 区块、`AppleUpdate` 位于 `USA` 之前、`QUIC` 位于 `Direct` 之后，且 `USBanks` 域名集合与 `USA-SS.list` 100% 一致。
 
 ---
 
