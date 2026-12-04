@@ -29,8 +29,13 @@ jobs:
         run: |
           set -euo pipefail
           PATTERN='(config[[:space:]]+[n]odes|config[[:space:]]+[s]ubscribe_list|vle[s]s://|vme[s]s://|troja[n]://|s[s]://|Pri[v]ateKey|Pub[l]icKey|Sho[r]tId|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})'
-          if grep -rnE "$PATTERN" . --exclude-dir=.git --exclude-dir=.github --exclude=GEMINI.md; then
-            echo "::error::Sensitive pattern detected in repository!"
+          hits=$(grep -rnE "$PATTERN" . --exclude-dir=.git --exclude-dir=.github --exclude=GEMINI.md | cut -d: -f1,2 || true)
+          if [ -n "$hits" ]; then
+            while IFS= read -r loc; do
+              echo "::error::Sensitive pattern detected at $loc (content redacted)"
+            done <<EOF
+          $hits
+          EOF
             exit 1
           fi
           echo "PASS: Sensitive info scan (0 matches)"
