@@ -1,7 +1,21 @@
 # NAME: Direct-Custom
 # Direct-Custom.list
-# Shadowrocket Rule-Set: US Immigration, Visa Systems, Gov Payment & Canada/VFS Direct
+# Shadowrocket Rule-Set: Microsoft Direct, US Immigration/Visa/Gov Payment & Canada/VFS Direct
 # Usage: RULE-SET,https://raw.githubusercontent.com/masterguiji/Rules-Own-Use/refs/heads/main/Direct-Custom.list,DIRECT
+
+# 微软常规流量（Office / 系统更新 / 账号认证与连通性检测；Copilot/AI 与 GitHub 由前置代理规则覆盖）
+DOMAIN-SUFFIX,microsoft.com
+DOMAIN-SUFFIX,office.com
+DOMAIN-SUFFIX,office365.com
+DOMAIN-SUFFIX,office.net
+DOMAIN-SUFFIX,live.com
+DOMAIN-SUFFIX,outlook.com
+DOMAIN-SUFFIX,windowsupdate.com
+DOMAIN-SUFFIX,msauth.net
+DOMAIN-SUFFIX,msftauth.net
+DOMAIN-SUFFIX,msedge.net
+DOMAIN-SUFFIX,msftconnecttest.com
+DOMAIN-SUFFIX,msftncsi.com
 
 # 美国移民局与签证系统（强制直连，避开云机房 IP 的 WAF/防抢号拦截）
 DOMAIN-SUFFIX,uscis.gov

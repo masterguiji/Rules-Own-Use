@@ -55,18 +55,6 @@ RULE-SET,https://raw.githubusercontent.com/Repcz/Tool/refs/heads/X/Shadowrocket/
 
 # 4. 微软常规流量与自定义直连（纯域名规则，不触发本地 DNS；位于 AI/Github 之后、Proxy.list 之前）
 RULE-SET,https://raw.githubusercontent.com/Repcz/Tool/refs/heads/X/Shadowrocket/Rules/OneDrive.list,DIRECT
-DOMAIN-SUFFIX,microsoft.com,DIRECT
-DOMAIN-SUFFIX,office.com,DIRECT
-DOMAIN-SUFFIX,office365.com,DIRECT
-DOMAIN-SUFFIX,office.net,DIRECT
-DOMAIN-SUFFIX,live.com,DIRECT
-DOMAIN-SUFFIX,outlook.com,DIRECT
-DOMAIN-SUFFIX,windowsupdate.com,DIRECT
-DOMAIN-SUFFIX,msauth.net,DIRECT
-DOMAIN-SUFFIX,msftauth.net,DIRECT
-DOMAIN-SUFFIX,msedge.net,DIRECT
-DOMAIN-SUFFIX,msftconnecttest.com,DIRECT
-DOMAIN-SUFFIX,msftncsi.com,DIRECT
 RULE-SET,https://raw.githubusercontent.com/masterguiji/Rules-Own-Use/refs/heads/main/Direct-Custom.list,DIRECT
 
 # 5. 通用海外代理与 IP / DNS 泄漏检测

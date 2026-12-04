@@ -25,7 +25,7 @@
 | :--- | :--- | :--- |
 | `config-shadowrocket` | Shadowrocket 主配置文件 | 标准 INI 风格，单节点直出架构 |
 | `USA-SS.list` | 自定义美国本土银行、券商、FICO 征信、报税及反欺诈/KYC 规则集 | 纯 `DOMAIN-SUFFIX,<domain>` |
-| `Direct-Custom.list` | 自定义强制直连规则集（美国移民局/签证/政府缴费及加拿大/VFS 签证中心，避开机房 IP WAF 拦截） | 纯 `DOMAIN-SUFFIX,<domain>`（严禁在行尾附加 `,DIRECT`） |
+| `Direct-Custom.list` | 自定义强制直连规则集（微软常规流量、美国移民局/签证/政府缴费及加拿大/VFS 签证中心） | 纯 `DOMAIN-SUFFIX,<domain>`（严禁在行尾附加 `,DIRECT`） |
 | `config/passwall2` | OpenWrt Passwall 2 脱敏分流规则（可选维护） | 仅限 UCI `config shunt_rules` 区块 |
 | `GEMINI.md` | 本仓库维护与安全约束文档 | Markdown（严禁包含任何敏感信息） |
 
@@ -41,7 +41,7 @@
   - 美国本土金融：银行、信用卡、券商、FICO 与三大征信局、税务及反欺诈/KYC 基础设施
 - **明确排除项（禁止擅自添加）**：
   - **不启用去广告规则**：不要添加 `Reject.list` 或任何广告拦截列表。
-  - **不代理微软常规流量**：不要添加 `Microsoft.list` 走 `PROXY`；在 `FINAL,PROXY` 架构下，通过纯域名 `OneDrive.list` 及微软核心 `DOMAIN-SUFFIX` 规则显式 `DIRECT`（置于 `AI.list`、`Github.list` 之后、`Proxy.list` 之前），保持 Office / OneDrive / 系统更新直连，同时保证 GitHub 与 Copilot/AI 仍走美区代理。
+  - **不代理微软常规流量**：不要添加 `Microsoft.list` 走 `PROXY`；在 `FINAL,PROXY` 架构下，通过纯域名 `OneDrive.list` 与 `Direct-Custom.list`（含微软核心 `DOMAIN-SUFFIX`）显式 `DIRECT`（置于 `AI.list`、`Github.list` 之后、`Proxy.list` 之前），保持 Office / OneDrive / 系统更新直连，同时保证 GitHub 与 Copilot/AI 仍走美区代理。
   - **不将苹果服务导向香港或国内 CDN**：不要把 `AppleServers.list` 指向香港组，不要在 `[Host]` 中写入金山 CDN（`ks-cdn.com`）劫持 App Store。
   - **不破坏 Apple Intelligence 分流**：不要把 `sequoia.apple.com`、`sequoia.siri.apple.com`、`seed-sequoia.siri.apple.com` 加入 `skip-proxy`。
 
@@ -63,7 +63,7 @@
   1. 顶部核心兜底 `DOMAIN-SUFFIX`（NotebookLM：`notebooklm.google`、`notebooklm.google.com`、`notebook.google.com`、`labs.google`；Copilot：`copilot.microsoft.com`；北美流媒体及 CDN：`hulu.com`、`hulustream.com`、`huluim.com`、`peacocktv.com`、`paramountplus.com`、`cbsivideo.com`、`cbsaavideo.com`、`pplusstatic.com`、`max.com`）
   2. 自定义美国金融规则（`USA-SS.list`）
   3. 主流海外 / AI / 流媒体 / 苹果美区 / GitHub `RULE-SET`（全部 `PROXY`）
-  4. 微软常规流量与自定义纯域名直连（`OneDrive.list` + Office / Windows Update 核心 `DOMAIN-SUFFIX` + `Direct-Custom.list`；全部为纯域名规则、无任何 IP/GEOIP，不触发本地 DNS；必须位于 `AI.list`/`Github.list` 之后、`Proxy.list` 之前，以压制 `Proxy.list` 中的 `office365.com` 与 `state.gov`）
+  4. 微软常规流量与自定义纯域名直连（`OneDrive.list` + `Direct-Custom.list`；全部为纯域名规则、无任何 IP/GEOIP，不触发本地 DNS；必须位于 `AI.list`/`Github.list` 之后、`Proxy.list` 之前，以压制 `Proxy.list` 中的 `office365.com` 与 `state.gov`）
   5. 通用海外代理（`Proxy.list`）与 IP / DNS 泄漏检测域名（`PROXY`）
   6. 国内直连与局域网规则（`Direct.list`、`ChinaDomain.list`、`Lan.list`、`GEOIP,CN,DIRECT`）——**必须排在全部 `PROXY` 规则之后**，禁止提前触发本地 DNS 解析污染 Fake-IP
   7. `FINAL,PROXY`
@@ -73,12 +73,12 @@
 - **格式统一**：仅使用两列 `DOMAIN-SUFFIX,<lowercase-domain>`（严禁在规则集文件内写第三列 `,PROXY` / `,DIRECT`），保持 LF（`\n`）换行，无尾随空格。
 - **严禁冗余**：已有父域名 `DOMAIN-SUFFIX,example.com` 时，禁止再添加 `DOMAIN,www.example.com` 或 `DOMAIN-SUFFIX,login.example.com` 等子域名。
 - **保留风控与资产域名**（`USA-SS.list`）：维护时不得误删大行静态资源 CDN 及反欺诈/KYC/征信域名（如 `chasecdn.com`、`bac-assets.com`、`wellsfargomedia.com`、`aexp-static.com`、`online-metrix.net`、`threatmetrix.com`、`iesnare.com`、`iovation.com`、`kount.net`、`cardinalcommerce.com`、`withpersona.com`、`socure.com`、`fico.com`、`myfico.com`、`chexsystems.com`、`lexisnexis.com` 等）。
-- **保留登录/缴费配套域名**（`Direct-Custom.list`）：维护美国移民局/签证直连时，须同步保留 `atlasauth.b2clogin.com`（ATLAS 登录认证）与 `pay.gov`（官方缴费网关），避免主站直连而登录/支付走代理触发 WAF 拦截。
+- **保留微软常规与登录/缴费配套域名**（`Direct-Custom.list`）：统一维护微软常规直连域名（不含 `OneDrive.list`，因 Shadowrocket 不支持规则集嵌套）以及美国移民局/签证/政府直连域名；须同步保留 `atlasauth.b2clogin.com`（ATLAS 登录认证）与 `pay.gov`（官方缴费网关），避免主站直连而登录/支付走代理触发 WAF 拦截。
 - **多端兼容**：保持干净格式，确保去掉 `DOMAIN-SUFFIX,` 前缀后即可直接粘贴至 OpenWrt Passwall 2 使用。
 
 ### 4.3 `config/passwall2`（如存在）
 - **文件脱敏与格式**：仅包含标准 UCI `config shunt_rules` 区块，严禁写入非 UCI 文本头、`config global*` 或 `config nodes`。
-- **双端同步约束**：`USBanks` 必须与 `USA-SS.list` 保持 100% 同步；`Direct` 中的移民/签证/政府直连域名必须与 `Direct-Custom.list` 保持 100% 同步。
+- **双端同步约束**：`USBanks` 必须与 `USA-SS.list` 保持 100% 同步；`Direct` 必须完整包含 `Direct-Custom.list` 的全部域名（微软常规 + 移民/签证/政府直连）。
 - **分流顺序与协议约束（严格遵守）**：
   1. 规则顺序固定为：`USAI` → `USTV` → `USBanks` → `AppleUpdate` → `USA` → `HongKong` → `Direct` → `QUIC`
   2. `AppleUpdate`（`geosite:apple-update`）**必须排在 `USA`（`geosite:apple`）之前**并绑定 `_direct`，防止苹果系统更新域名被 `geosite:apple` 截胡
