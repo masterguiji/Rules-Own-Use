@@ -1,1 +1,11 @@
-
+# 2.5 美国移民局与签证系统（强制直连，避开云机房 IP 的 WAF/防抢号拦截）
+DOMAIN-SUFFIX,uscis.gov,DIRECT
+DOMAIN-SUFFIX,uscis.dhs.gov,DIRECT
+DOMAIN-SUFFIX,usvisascheduling.com,DIRECT
+DOMAIN-SUFFIX,ustraveldocs.com,DIRECT
+DOMAIN-SUFFIX,ais.usvisa-info.com,DIRECT
+DOMAIN-SUFFIX,ceac.state.gov,DIRECT
+DOMAIN-SUFFIX,travel.state.gov,DIRECT
+DOMAIN-SUFFIX,evus.gov,DIRECT
+DOMAIN-SUFFIX,cbp.dhs.gov,DIRECT
+DOMAIN-SUFFIX,fmjfee.com,DIRECT
