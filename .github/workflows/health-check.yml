@@ -1,0 +1,293 @@
+name: Rules Health Check
+
+on:
+  schedule:
+    # 每天北京时间 09:00（UTC 01:00）自动巡检；异常时由 GitHub 原生邮件告警至绑定 Gmail
+    - cron: '0 1 * * *'
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  health-check:
+    name: Validate Rules, Links & Geosite
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 1. Sensitive Information Scan
+        run: |
+          set -euo pipefail
+          PATTERN='(config[[:space:]]+[n]odes|config[[:space:]]+[s]ubscribe_list|vle[s]s://|vme[s]s://|troja[n]://|s[s]://|Pri[v]ateKey|Pub[l]icKey|Sho[r]tId|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})'
+          if grep -rnE "$PATTERN" . --exclude-dir=.git --exclude-dir=.github --exclude=GEMINI.md; then
+            echo "::error::Sensitive pattern detected in repository!"
+            exit 1
+          fi
+          echo "PASS: Sensitive info scan (0 matches)"
+
+      - name: 2. Remote RULE-SET Connectivity Check (with retry)
+        run: |
+          set -euo pipefail
+          failed=0
+          urls=$(grep -E '^RULE-SET,' config-shadowrocket | grep -oE 'https://[^, ]+' | sort -u)
+          total=$(printf '%s\n' "$urls" | wc -l)
+          echo "Checking $total RULE-SET URLs..."
+          while IFS= read -r url; do
+            code=$(curl -sSL --retry 3 --retry-delay 2 --retry-all-errors -o /dev/null -w '%{http_code}' --max-time 20 "$url" || echo "000")
+            echo "  $code $url"
+            if [ "$code" != "200" ]; then
+              echo "::error::RULE-SET check failed ($code): $url"
+              failed=1
+            fi
+          done <<EOF
+          $urls
+          EOF
+          [ "$failed" -eq 0 ]
+          echo "PASS: All $total RULE-SET URLs returned HTTP 200"
+
+      - name: 3. Custom Lists, Rule Order & Passwall 2 Sync Validation
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+
+          errors = []
+
+          # 3.1 Trailing spaces & CRLF check across tracked config/rule files
+          for fn in ["config-shadowrocket", "USA-SS.list", "Direct-Custom.list", "config/passwall2"]:
+              with open(fn, "rb") as f:
+                  raw = f.read()
+              if b"\r" in raw:
+                  errors.append(f"{fn}: contains CRLF line endings")
+              for idx, line in enumerate(raw.decode("utf-8").splitlines(), 1):
+                  if line.endswith((" ", "\t")):
+                      errors.append(f"{fn}:{idx}: trailing whitespace")
+
+          # 3.2 Custom list syntax, duplicates & parent-child redundancy
+          lists = {}
+          line_re = re.compile(r"^(#|$|DOMAIN-SUFFIX,[a-z0-9.-]+$)")
+          for fn in ["USA-SS.list", "Direct-Custom.list"]:
+              doms = []
+              seen = set()
+              with open(fn, encoding="utf-8") as f:
+                  for idx, raw_line in enumerate(f, 1):
+                      line = raw_line.rstrip("\n")
+                      if not line_re.match(line):
+                          errors.append(f"{fn}:{idx}: invalid syntax: {line}")
+                          continue
+                      if line.startswith("DOMAIN-SUFFIX,"):
+                          d = line.split(",", 1)[1]
+                          if d in seen:
+                              errors.append(f"{fn}:{idx}: duplicate domain: {d}")
+                          seen.add(d)
+                          doms.append(d)
+              for d in doms:
+                  parts = d.split(".")
+                  for k in range(1, len(parts) - 1):
+                      parent = ".".join(parts[k:])
+                      if parent in seen:
+                          errors.append(f"{fn}: redundant subdomain {d} (covered by {parent})")
+              lists[fn] = seen
+
+          overlap = lists["USA-SS.list"] & lists["Direct-Custom.list"]
+          if overlap:
+              errors.append(f"Overlap between USA-SS.list and Direct-Custom.list: {sorted(overlap)}")
+
+          # 3.3 config-shadowrocket baseline & rule ordering
+          with open("config-shadowrocket", encoding="utf-8") as f:
+              sr_lines = [l.rstrip("\n") for l in f]
+          sr_text = "\n".join(sr_lines)
+          for required in [
+              "ipv6 = false",
+              "prefer-ipv6 = false",
+              "hijack-dns = *:53",
+              "block-quic = all-proxy",
+              "udp-policy-not-supported-behaviour = REJECT",
+              "dns-fallback-system = false",
+              "dns-direct-system = false",
+              "dns-direct-fallback-proxy = false",
+              "FINAL,PROXY",
+          ]:
+              if required not in sr_text:
+                  errors.append(f"config-shadowrocket: missing required baseline '{required}'")
+
+          def find_line(substr):
+              for i, l in enumerate(sr_lines, 1):
+                  if substr in l:
+                      return i
+              return None
+
+          dc_ln = find_line("Direct-Custom.list,DIRECT")
+          od_ln = find_line("OneDrive.list,DIRECT")
+          proxy_ln = find_line("Proxy.list,PROXY")
+          direct_ln = find_line("Direct.list,DIRECT")
+          cn_ln = find_line("ChinaDomain.list,DIRECT")
+          lan_ln = find_line("Lan.list,DIRECT")
+          geoip_ln = find_line("GEOIP,CN,DIRECT")
+          final_ln = find_line("FINAL,PROXY")
+          last_explicit_proxy = max(
+              i for i, l in enumerate(sr_lines, 1)
+              if l.endswith(",PROXY") and l != "FINAL,PROXY"
+          )
+
+          for name, ln in [
+              ("OneDrive.list", od_ln),
+              ("Direct-Custom.list", dc_ln),
+              ("Proxy.list", proxy_ln),
+              ("Direct.list", direct_ln),
+              ("ChinaDomain.list", cn_ln),
+              ("Lan.list", lan_ln),
+              ("GEOIP,CN,DIRECT", geoip_ln),
+              ("FINAL,PROXY", final_ln),
+          ]:
+              if ln is None:
+                  errors.append(f"config-shadowrocket: missing rule '{name}'")
+
+          if dc_ln and proxy_ln and not (dc_ln < proxy_ln):
+              errors.append(f"config-shadowrocket: Direct-Custom.list (L{dc_ln}) must be before Proxy.list (L{proxy_ln})")
+          if od_ln and proxy_ln and not (od_ln < proxy_ln):
+              errors.append(f"config-shadowrocket: OneDrive.list (L{od_ln}) must be before Proxy.list (L{proxy_ln})")
+          for name, ln in [("Direct.list", direct_ln), ("ChinaDomain.list", cn_ln), ("Lan.list", lan_ln), ("GEOIP,CN,DIRECT", geoip_ln)]:
+              if ln and not (last_explicit_proxy < ln < final_ln):
+                  errors.append(f"config-shadowrocket: {name} (L{ln}) must be after last PROXY (L{last_explicit_proxy}) and before FINAL (L{final_ln})")
+
+          # 3.4 config/passwall2 UCI structure, order & dual-sync
+          with open("config/passwall2", encoding="utf-8") as f:
+              pw = f.read()
+          section_types = set(re.findall(r"^config\s+(\S+)", pw, re.M))
+          if section_types != {"shunt_rules"}:
+              errors.append(f"config/passwall2: forbidden UCI sections: {section_types}")
+          expected_order = ["USAI", "USTV", "USBanks", "AppleUpdate", "USA", "HongKong", "Direct", "QUIC"]
+          actual_order = re.findall(r"^config shunt_rules '([^']+)'", pw, re.M)
+          if actual_order != expected_order:
+              errors.append(f"config/passwall2: rule order mismatch: got {actual_order}, expected {expected_order}")
+
+          m_banks = re.search(r"config shunt_rules 'USBanks'.*?option domain_list '([^']*)'", pw, re.S)
+          if not m_banks:
+              errors.append("config/passwall2: missing USBanks domain_list")
+          else:
+              pw_banks_list = [l.strip() for l in m_banks.group(1).splitlines() if l.strip()]
+              if len(pw_banks_list) != len(set(pw_banks_list)):
+                  errors.append("config/passwall2: duplicate entries in USBanks")
+              pw_banks = set(pw_banks_list)
+              if pw_banks != lists["USA-SS.list"]:
+                  errors.append(
+                      f"config/passwall2 USBanks out of sync with USA-SS.list: "
+                      f"missing={sorted(lists['USA-SS.list'] - pw_banks)}, extra={sorted(pw_banks - lists['USA-SS.list'])}"
+                  )
+
+          m_direct = re.search(r"config shunt_rules 'Direct'.*?option domain_list '([^']*)'", pw, re.S)
+          if not m_direct:
+              errors.append("config/passwall2: missing Direct domain_list")
+          else:
+              pw_direct_list = [l.strip() for l in m_direct.group(1).splitlines() if l.strip()]
+              if len(pw_direct_list) != len(set(pw_direct_list)):
+                  errors.append("config/passwall2: duplicate entries in Direct")
+              missing_dc = lists["Direct-Custom.list"] - set(pw_direct_list)
+              if missing_dc:
+                  errors.append(f"config/passwall2 Direct missing Direct-Custom.list domains: {sorted(missing_dc)}")
+
+          if errors:
+              for e in errors:
+                  print(f"::error::{e}")
+              sys.exit(1)
+
+          print(
+              f"PASS: USA-SS.list ({len(lists['USA-SS.list'])}), "
+              f"Direct-Custom.list ({len(lists['Direct-Custom.list'])}), "
+              f"config-shadowrocket order, and config/passwall2 sync all valid"
+          )
+          PY
+
+      - name: 4. Upstream Loyalsoldier geosite.dat Tag Verification
+        run: |
+          python3 - <<'PY'
+          import re, sys, time, urllib.request
+
+          with open("config/passwall2", encoding="utf-8") as f:
+              pw = f.read()
+          tags = sorted(set(re.findall(r"geosite:([a-zA-Z0-9_-]+)", pw)))
+          print(f"Checking {len(tags)} geosite tags against latest Loyalsoldier/v2ray-rules-dat...")
+
+          url = "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat"
+          data = None
+          last_err = None
+          for attempt in range(1, 4):
+              try:
+                  req = urllib.request.Request(url, headers={"User-Agent": "Rules-Own-Use-HealthCheck"})
+                  with urllib.request.urlopen(req, timeout=30) as resp:
+                      data = resp.read()
+                  break
+              except Exception as exc:
+                  last_err = exc
+                  print(f"Attempt {attempt} failed: {exc}")
+                  time.sleep(3)
+          if data is None:
+              print(f"::error::Failed to download geosite.dat after 3 attempts: {last_err}")
+              sys.exit(1)
+
+          def read_varint(buf, pos):
+              res = shift = 0
+              while True:
+                  b = buf[pos]
+                  pos += 1
+                  res |= (b & 0x7F) << shift
+                  if not (b & 0x80):
+                      return res, pos
+                  shift += 7
+
+          pos, n = 0, len(data)
+          categories = set()
+          while pos < n:
+              tag, pos = read_varint(data, pos)
+              fn, wt = tag >> 3, tag & 7
+              if wt == 2:
+                  length, pos = read_varint(data, pos)
+                  chunk = data[pos : pos + length]
+                  pos += length
+                  if fn == 1:
+                      cpos, cn = 0, len(chunk)
+                      while cpos < cn:
+                          ctag, cpos = read_varint(chunk, cpos)
+                          cfn, cwt = ctag >> 3, ctag & 7
+                          if cwt == 2:
+                              clen, cpos = read_varint(chunk, cpos)
+                              if cfn == 1:
+                                  categories.add(chunk[cpos : cpos + clen].decode("utf-8", errors="replace").lower())
+                                  break
+                              cpos += clen
+                          elif cwt == 0:
+                              _, cpos = read_varint(chunk, cpos)
+                          else:
+                              break
+              elif wt == 0:
+                  _, pos = read_varint(data, pos)
+              else:
+                  break
+
+          missing = [t for t in tags if t.lower() not in categories]
+          if missing:
+              print(f"::error::Invalid or removed geosite tags in config/passwall2: {missing}")
+              sys.exit(1)
+          print(f"PASS: All {len(tags)} geosite tags exist in latest geosite.dat ({len(categories)} total categories)")
+          PY
+
+      - name: Write Job Summary
+        if: always()
+        run: |
+          {
+            echo "## Rules-Own-Use 巡检摘要"
+            echo ""
+            echo "- 触发方式: \`${{ github.event_name }}\`"
+            echo "- 提交哈希: \`${{ github.sha }}\`"
+            echo "- 检查项: 敏感信息红线 / 全部远程 \`RULE-SET\` HTTP 200 / 自定义规则集语法与去重 / \`config-shadowrocket\` 规则顺序与基线 / \`config/passwall2\` 脱敏与双端同步 / 最新 \`Loyalsoldier/geosite.dat\` 标签校验"
+          } >> "$GITHUB_STEP_SUMMARY"

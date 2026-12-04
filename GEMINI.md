@@ -27,6 +27,7 @@
 | `USA-SS.list` | 自定义美国本土银行、券商、FICO 征信、报税及反欺诈/KYC 规则集 | 纯 `DOMAIN-SUFFIX,<domain>` |
 | `Direct-Custom.list` | 自定义强制直连规则集（微软常规流量、美国移民局/签证/政府缴费及加拿大/VFS 签证中心） | 纯 `DOMAIN-SUFFIX,<domain>`（严禁在行尾附加 `,DIRECT`） |
 | `config/passwall2` | OpenWrt Passwall 2 脱敏分流规则（可选维护） | 仅限 UCI `config shunt_rules` 区块 |
+| `.github/workflows/health-check.yml` | GitHub Actions 每日定时巡检与提交校验工作流 | YAML（异常时通过 GitHub 原生邮件告警） |
 | `GEMINI.md` | 本仓库维护与安全约束文档 | Markdown（严禁包含任何敏感信息） |
 
 ---
