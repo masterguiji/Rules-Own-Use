@@ -16,6 +16,7 @@ DOMAIN-SUFFIX,msftauth.net
 DOMAIN-SUFFIX,msedge.net
 DOMAIN-SUFFIX,msftconnecttest.com
 DOMAIN-SUFFIX,msftncsi.com
+DOMAIN-SUFFIX,cloud.microsoft
 
 # 美国移民局与签证系统（强制直连，避开云机房 IP 的 WAF/防抢号拦截）
 DOMAIN-SUFFIX,uscis.gov
@@ -41,3 +42,4 @@ DOMAIN-SUFFIX,flag.dol.gov
 DOMAIN-SUFFIX,canada.ca
 DOMAIN-SUFFIX,gc.ca
 DOMAIN-SUFFIX,vfsglobal.com
+DOMAIN-SUFFIX,vfsglobal.ca

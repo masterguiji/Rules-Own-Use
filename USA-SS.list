@@ -1,7 +1,7 @@
 # NAME: ➠USA
 # USA-SS.list
 # Shadowrocket Rule-Set: US Banks, Credit, FICO, Tax & Financial Infrastructure
-# Last Updated: 2026-12-01
+# Last Updated: 2026-12-04
 # Usage: RULE-SET,https://raw.githubusercontent.com/masterguiji/Rules-Own-Use/refs/heads/main/USA-SS.list,PROXY
 
 # ============================================================
@@ -31,7 +31,6 @@ DOMAIN-SUFFIX,wf.com
 DOMAIN-SUFFIX,wellsfargomedia.com
 DOMAIN-SUFFIX,wfadvisors.com
 DOMAIN-SUFFIX,wellsfargoadvisors.com
-DOMAIN-SUFFIX,wfmortgage.com
 
 # Citibank / Citigroup / Citi Retail
 DOMAIN-SUFFIX,citi.com
@@ -140,6 +139,7 @@ DOMAIN-SUFFIX,current.com
 DOMAIN-SUFFIX,axosbank.com
 DOMAIN-SUFFIX,axos.com
 DOMAIN-SUFFIX,lendingclub.com
+DOMAIN-SUFFIX,happen.com
 DOMAIN-SUFFIX,mercury.com
 DOMAIN-SUFFIX,relayfi.com
 DOMAIN-SUFFIX,brex.com
@@ -151,6 +151,8 @@ DOMAIN-SUFFIX,ramp.com
 
 DOMAIN-SUFFIX,bilt.com
 DOMAIN-SUFFIX,biltrewards.com
+DOMAIN-SUFFIX,cardless.com
+DOMAIN-SUFFIX,column.com
 DOMAIN-SUFFIX,barclaysus.com
 DOMAIN-SUFFIX,barclaycardus.com
 DOMAIN-SUFFIX,barclays.com
@@ -240,6 +242,7 @@ DOMAIN-SUFFIX,withpersona.com
 DOMAIN-SUFFIX,socure.com
 DOMAIN-SUFFIX,jumio.com
 DOMAIN-SUFFIX,onfido.com
+DOMAIN-SUFFIX,entrust.com
 DOMAIN-SUFFIX,alloy.com
 
 # ============================================================
