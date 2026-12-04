@@ -1,11 +1,29 @@
-# 2.5 美国移民局与签证系统（强制直连，避开云机房 IP 的 WAF/防抢号拦截）
-DOMAIN-SUFFIX,uscis.gov,DIRECT
-DOMAIN-SUFFIX,uscis.dhs.gov,DIRECT
-DOMAIN-SUFFIX,usvisascheduling.com,DIRECT
-DOMAIN-SUFFIX,ustraveldocs.com,DIRECT
-DOMAIN-SUFFIX,ais.usvisa-info.com,DIRECT
-DOMAIN-SUFFIX,ceac.state.gov,DIRECT
-DOMAIN-SUFFIX,travel.state.gov,DIRECT
-DOMAIN-SUFFIX,evus.gov,DIRECT
-DOMAIN-SUFFIX,cbp.dhs.gov,DIRECT
-DOMAIN-SUFFIX,fmjfee.com,DIRECT
+# NAME: Direct-Custom
+# Direct-Custom.list
+# Shadowrocket Rule-Set: US Immigration, Visa Systems, Gov Payment & Canada/VFS Direct
+# Usage: RULE-SET,https://raw.githubusercontent.com/masterguiji/Rules-Own-Use/refs/heads/main/Direct-Custom.list,DIRECT
+
+# 美国移民局与签证系统（强制直连，避开云机房 IP 的 WAF/防抢号拦截）
+DOMAIN-SUFFIX,uscis.gov
+DOMAIN-SUFFIX,uscis.dhs.gov
+DOMAIN-SUFFIX,usvisascheduling.com
+DOMAIN-SUFFIX,atlasauth.b2clogin.com
+DOMAIN-SUFFIX,ustraveldocs.com
+DOMAIN-SUFFIX,usvisa-info.com
+DOMAIN-SUFFIX,ceac.state.gov
+DOMAIN-SUFFIX,travel.state.gov
+DOMAIN-SUFFIX,usvisas.state.gov
+DOMAIN-SUFFIX,dvprogram.state.gov
+DOMAIN-SUFFIX,evus.gov
+DOMAIN-SUFFIX,cbp.dhs.gov
+DOMAIN-SUFFIX,ttp.dhs.gov
+DOMAIN-SUFFIX,pay.gov
+DOMAIN-SUFFIX,fmjfee.com
+DOMAIN-SUFFIX,sevp.ice.gov
+DOMAIN-SUFFIX,studyinthestates.dhs.gov
+DOMAIN-SUFFIX,flag.dol.gov
+
+# 加拿大政府与签证中心（强制直连，避开云机房 IP 拦截）
+DOMAIN-SUFFIX,canada.ca
+DOMAIN-SUFFIX,gc.ca
+DOMAIN-SUFFIX,vfsglobal.com

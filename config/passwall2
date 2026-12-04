@@ -325,10 +325,27 @@ cdn-ws.content.steamchina.com
 cdn-qc.content.steamchina.com
 cdn-ali.content.steamchina.com
 epicgames-download1-1251447533.file.myqcloud.com
+uscis.gov
+uscis.dhs.gov
+usvisascheduling.com
+atlasauth.b2clogin.com
+ustraveldocs.com
+usvisa-info.com
+ceac.state.gov
+travel.state.gov
+usvisas.state.gov
+dvprogram.state.gov
+evus.gov
+cbp.dhs.gov
+ttp.dhs.gov
+pay.gov
+fmjfee.com
+sevp.ice.gov
+studyinthestates.dhs.gov
+flag.dol.gov
 canada.ca
 gc.ca
-vfsglobal.com
-usvisascheduling.com'
+vfsglobal.com'
 
 config shunt_rules 'QUIC'
 	option remarks 'QUIC'
