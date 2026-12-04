@@ -61,7 +61,7 @@
   - 优先使用 `Repcz/Tool` 的 `X` 分支，链接统一写为标准 Raw 直链格式：`https://raw.githubusercontent.com/Repcz/Tool/refs/heads/X/Shadowrocket/Rules/<Name>.list`（避免 `github.com/.../raw/...` 的 302 重定向）。
   - 禁止回退到已停更的 `blackmatrix7/ios_rule_script`。
 - **规则顺序与 Fake-IP 保护（严格遵守）**：
-  1. 顶部核心兜底 `DOMAIN-SUFFIX`（NotebookLM：`notebooklm.google`、`notebooklm.google.com`、`notebook.google.com`、`labs.google`；Copilot：`copilot.microsoft.com`；北美流媒体及 CDN：`hulu.com`、`hulustream.com`、`huluim.com`、`peacocktv.com`、`paramountplus.com`、`cbsivideo.com`、`cbsaavideo.com`、`pplusstatic.com`、`max.com`）
+  1. 顶部核心兜底 `DOMAIN-SUFFIX`（NotebookLM：`notebooklm.google`、`notebooklm.google.com`、`notebook.google.com`、`labs.google`；Copilot：`copilot.microsoft.com`、`copilot.cloud.microsoft`、`copilot.com`、`copilot.ai`；北美流媒体及 CDN：`hulu.com`、`hulustream.com`、`huluim.com`、`peacocktv.com`、`paramountplus.com`、`cbsivideo.com`、`cbsaavideo.com`、`pplusstatic.com`、`max.com`）
   2. 自定义美国金融规则（`USA-SS.list`）
   3. 主流海外 / AI / 流媒体 / 苹果美区 / GitHub `RULE-SET`（全部 `PROXY`）
   4. 微软常规流量与自定义纯域名直连（`OneDrive.list` + `Direct-Custom.list`；全部为纯域名规则、无任何 IP/GEOIP，不触发本地 DNS；必须位于 `AI.list`/`Github.list` 之后、`Proxy.list` 之前，以压制 `Proxy.list` 中的 `office365.com` 与 `state.gov`）

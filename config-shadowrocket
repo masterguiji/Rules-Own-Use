@@ -25,6 +25,9 @@ DOMAIN-SUFFIX,notebooklm.google.com,PROXY
 DOMAIN-SUFFIX,notebook.google.com,PROXY
 DOMAIN-SUFFIX,labs.google,PROXY
 DOMAIN-SUFFIX,copilot.microsoft.com,PROXY
+DOMAIN-SUFFIX,copilot.cloud.microsoft,PROXY
+DOMAIN-SUFFIX,copilot.com,PROXY
+DOMAIN-SUFFIX,copilot.ai,PROXY
 DOMAIN-SUFFIX,hulu.com,PROXY
 DOMAIN-SUFFIX,hulustream.com,PROXY
 DOMAIN-SUFFIX,huluim.com,PROXY
@@ -65,7 +68,7 @@ DOMAIN-SUFFIX,ipleak.net,PROXY
 DOMAIN-SUFFIX,browserleaks.com,PROXY
 DOMAIN-SUFFIX,browserleaks.org,PROXY
 DOMAIN-SUFFIX,whoer.net,PROXY
-DOMAIN-SUFFIX,whrq.net,PROXY
+DOMAIN-SUFFIX,whoer.com,PROXY
 
 # 6. 国内直连与局域网（置于全部 PROXY 规则之后，防止污染 Fake-IP）
 RULE-SET,https://raw.githubusercontent.com/Repcz/Tool/refs/heads/X/Shadowrocket/Rules/Direct.list,DIRECT

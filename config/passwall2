@@ -25,6 +25,9 @@ perplexity.ai
 x.ai
 grok.com
 copilot.microsoft.com
+copilot.cloud.microsoft
+copilot.com
+copilot.ai
 pixomi.ai'
 
 config shunt_rules 'USTV'
@@ -65,7 +68,6 @@ wf.com
 wellsfargomedia.com
 wfadvisors.com
 wellsfargoadvisors.com
-wfmortgage.com
 citi.com
 citibank.com
 citibankonline.com
@@ -145,12 +147,15 @@ current.com
 axosbank.com
 axos.com
 lendingclub.com
+happen.com
 mercury.com
 relayfi.com
 brex.com
 ramp.com
 bilt.com
 biltrewards.com
+cardless.com
+column.com
 barclaysus.com
 barclaycardus.com
 barclays.com
@@ -230,6 +235,7 @@ withpersona.com
 socure.com
 jumio.com
 onfido.com
+entrust.com
 alloy.com
 fico.com
 myfico.com
@@ -283,8 +289,7 @@ ixl.com
 poshenloh.com
 artofproblemsolving.com
 canva.com
-canva.me
-canva-assets.com'
+canva.me'
 
 config shunt_rules 'Direct'
 	option remarks 'Direct'
@@ -316,6 +321,7 @@ msftauth.net
 msedge.net
 msftconnecttest.com
 msftncsi.com
+cloud.microsoft
 openwrt.ai
 dianxiaomi.com
 worldfirst.com.cn
@@ -352,7 +358,8 @@ studyinthestates.dhs.gov
 flag.dol.gov
 canada.ca
 gc.ca
-vfsglobal.com'
+vfsglobal.com
+vfsglobal.ca'
 
 config shunt_rules 'QUIC'
 	option remarks 'QUIC'
