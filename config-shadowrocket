@@ -19,11 +19,22 @@ block-quic = all-proxy
 always-real-ip = lancache.steamcontent.com, *.msftconnecttest.com, *.msftncsi.com, *.srv.nintendo.net, *.stun.playstation.net, xbox.*.microsoft.com, *.xboxlive.com, *.logon.battlenet.com.cn, *.logon.battle.net, stun.l.google.com, *.prod.cloud.netflix.com, appboot.netflix.com, *-appboot.netflix.com
 
 [Rule]
-# 1. 核心 AI 与北美流媒体兜底（最高优先级）
+# 1. 核心 AI、Google 防 GEOIP,CN 泄漏与北美流媒体兜底（最高优先级）
 DOMAIN-SUFFIX,notebooklm.google,PROXY
 DOMAIN-SUFFIX,notebooklm.google.com,PROXY
+DOMAIN-SUFFIX,notebook.google,PROXY
 DOMAIN-SUFFIX,notebook.google.com,PROXY
 DOMAIN-SUFFIX,labs.google,PROXY
+# 补齐 Repcz Google.list/Proxy.list 遗漏的 Google/Firebase 及 CN 端点（避免落入 GEOIP,CN 触发国内 DoH 判直连）
+DOMAIN-SUFFIX,app-analytics-services.com,PROXY
+DOMAIN-SUFFIX,app-analytics-services-att.com,PROXY
+DOMAIN-SUFFIX,app-measurement-cn.com,PROXY
+DOMAIN-SUFFIX,gstatic-cn.com,PROXY
+DOMAIN-SUFFIX,gvt1-cn.com,PROXY
+DOMAIN-SUFFIX,gvt2-cn.com,PROXY
+DOMAIN-SUFFIX,recaptcha-cn.net,PROXY
+DOMAIN-SUFFIX,firebase.io,PROXY
+DOMAIN-SUFFIX,firebase.dev,PROXY
 DOMAIN-SUFFIX,copilot.microsoft.com,PROXY
 DOMAIN-SUFFIX,copilot.cloud.microsoft,PROXY
 DOMAIN-SUFFIX,copilot.com,PROXY
