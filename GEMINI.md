@@ -37,9 +37,8 @@
 - **单节点架构**：仅面向单一美国出口节点（服务端已配置 WARP 出口分流），客户端统一使用 `PROXY` 策略，底部以 `FINAL,PROXY` 兜底。
   - **禁止**引入多节点机场 `[Proxy Group]`（如 `HongKong`、`Singapore`、`url-test` 等策略组）。
 - **核心保障场景**：
-  - 美区 AI：Gemini、NotebookLM、Claude、OpenAI 等
-  - 北美流媒体：Netflix、Disney+、HBO / Max、Hulu、Peacock、Paramount+、Prime Video、Spotify、Apple TV+ 等
-  - 美国本土金融：银行、信用卡、券商、FICO 与三大征信局、税务及反欺诈/KYC 基础设施
+  - **重度高频**：Google / Google Drive、Gemini / Gemini Notebook（原 NotebookLM）、Google Antigravity、Pixomi、美区 Apple ID / Apple TV+、Netflix、美国本土金融（银行、信用卡、券商、FICO 与三大征信局、税务及反欺诈/KYC 基础设施）
+  - **偶用场景**：Claude、OpenAI、其余北美流媒体（Disney+、HBO / Max、Hulu、Peacock、Paramount+、Prime Video、Spotify US 等）与社交/开发工具（GitHub、Telegram、Twitter、Facebook）；偶用服务的非直连衍生域（自然落入 `FINAL,PROXY`）无需主动增补，遵循零无谓改动原则
 - **明确排除项（禁止擅自添加）**：
   - **不启用去广告规则**：不要添加 `Reject.list` 或任何广告拦截列表。
   - **不代理微软常规流量**：不要添加 `Microsoft.list` 走 `PROXY`；在 `FINAL,PROXY` 架构下，通过纯域名 `OneDrive.list` 与 `Direct-Custom.list`（含微软核心 `DOMAIN-SUFFIX`）显式 `DIRECT`（置于 `AI.list`、`Github.list` 之后、`Proxy.list` 之前），保持 Office / OneDrive / 系统更新直连，同时保证 GitHub 与 Copilot/AI 仍走美区代理。
@@ -61,7 +60,7 @@
   - 优先使用 `Repcz/Tool` 的 `X` 分支，链接统一写为标准 Raw 直链格式：`https://raw.githubusercontent.com/Repcz/Tool/refs/heads/X/Shadowrocket/Rules/<Name>.list`（避免 `github.com/.../raw/...` 的 302 重定向）。
   - 禁止回退到已停更的 `blackmatrix7/ios_rule_script`。
 - **规则顺序与 Fake-IP 保护（严格遵守）**：
-  1. 顶部核心兜底 `DOMAIN-SUFFIX`（NotebookLM / Gemini Notebook：`notebooklm.google`、`notebooklm.google.com`、`notebook.google`、`notebook.google.com`、`labs.google`；Google / Firebase 防 `GEOIP,CN` 泄漏补齐：`app-analytics-services.com`、`app-analytics-services-att.com`、`app-measurement-cn.com`、`gstatic-cn.com`、`gvt1-cn.com`、`gvt2-cn.com`、`recaptcha-cn.net`、`firebase.io`、`firebase.dev`；Copilot / AI：`copilot.microsoft.com`、`copilot.cloud.microsoft`、`copilot.com`、`copilot.ai`、`pixomi.ai`；北美流媒体及 CDN：`hulu.com`、`hulustream.com`、`huluim.com`、`peacocktv.com`、`paramountplus.com`、`cbsivideo.com`、`cbsaavideo.com`、`pplusstatic.com`、`max.com`）
+  1. 顶部核心兜底 `DOMAIN-SUFFIX`（仅收纳上游遗漏、防 `GEOIP,CN` 泄漏或压制直连冲突的少量核心域，保持内联不另拆独立 `RULE-SET`，已被前置 `RULE-SET` 覆盖的域不重复写入）：NotebookLM / Gemini Notebook（`notebooklm.google`、`notebooklm.google.com`、`notebook.google`、`notebook.google.com`、`labs.google`）；Google / Firebase 防 `GEOIP,CN` 泄漏补齐（`app-analytics-services.com`、`app-analytics-services-att.com`、`app-measurement-cn.com`、`gstatic-cn.com`、`gvt1-cn.com`、`gvt2-cn.com`、`recaptcha-cn.net`、`firebase.io`、`firebase.dev`）；Copilot / AI（`copilot.microsoft.com`、`copilot.cloud.microsoft`、`copilot.com`、`copilot.ai`、`pixomi.ai`）；北美流媒体及 CDN（`hulu.com`、`hulustream.com`、`huluim.com`、`peacocktv.com`、`paramountplus.com`、`cbsivideo.com`、`cbsaavideo.com`、`pplusstatic.com`、`max.com`）
   2. 自定义美国金融规则（`USA-SS.list`）
   3. 主流海外 / AI / 流媒体 / 苹果美区 / GitHub `RULE-SET`（全部 `PROXY`）
   4. 微软常规流量与自定义纯域名直连（`OneDrive.list` + `Direct-Custom.list`；全部为纯域名规则、无任何 IP/GEOIP，不触发本地 DNS；必须位于 `AI.list`/`Github.list` 之后、`Proxy.list` 之前，以压制 `Proxy.list` 中的 `office365.com` 与 `state.gov`）
@@ -99,7 +98,7 @@
 
 1. **敏感信息扫描（必须通过）**：
    ```bash
-   grep -rnE '(config[[:space:]]+nodes|config[[:space:]]+subscribe_list|vless://|vmess://|trojan://|ss://|PrivateKey|PublicKey|ShortId|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})' . --exclude-dir=.git --exclude=GEMINI.md
+   grep -rnE '(config[[:space:]]+nodes|config[[:space:]]+subscribe_list|vless://|vmess://|trojan://|ss://|PrivateKey|PublicKey|ShortId|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})' . --exclude-dir=.git --exclude-dir=.github --exclude=GEMINI.md
    ```
    *要求*：必须无任何匹配输出（退出码为 1）。
 
@@ -122,8 +121,8 @@
    ```
    *要求*：全部检查均无异常输出。
 
-4. **规则顺序校验**：
-   确认 `config-shadowrocket` 中 `Direct.list`、`ChinaDomain.list`、`Lan.list` 与 `GEOIP,CN,DIRECT` 的行号全部大于最后一条 `PROXY` 规则的行号（`FINAL,PROXY` 除外），且 `Direct-Custom.list` 位于 `Proxy.list` 之前。
+4. **规则顺序与防 `GEOIP,CN` 泄漏校验**：
+   确认 `config-shadowrocket` 中 `Direct.list`、`ChinaDomain.list`、`Lan.list` 与 `GEOIP,CN,DIRECT` 的行号全部大于最后一条 `PROXY` 规则的行号（`FINAL,PROXY` 除外），且 `Direct-Custom.list` 位于 `Proxy.list` 之前；如变更通用代理列表或上游规则源，须结合 `v2fly/domain-list-community` 核心分类差集与阿里 DoH 中国大陆 ECS（`223.5.5.0/24`）实测，确认无新增 `GEOIP,CN` 直连泄漏。
 
 5. **`config/passwall2` 脱敏、顺序与双端同步校验**：
    确认 `config/passwall2` 仅包含 `config shunt_rules` 区块、`AppleUpdate` 位于 `USA` 之前、`QUIC` 位于 `Direct` 之后，`USBanks` 与 `USA-SS.list` 100% 一致，且 `Direct` 完整包含 `Direct-Custom.list` 的全部域名。
@@ -133,4 +132,4 @@
 ## 6. 提交与交付规范
 
 - **默认采用 PR 或先展示 Diff 供人工确认**，未经明确授权不要直接向 `main` 分支强制推送（Force Push）。
-- 汇报改动时保持简洁：先给结论，再按“高优先级修复 / 域名增补 / 清理优化”列出变更摘要及上述 4 项校验结果。
+- 汇报改动时保持简洁：先给结论，再按“高优先级修复 / 域名增补 / 清理优化”列出变更摘要及上述 5 项校验结果。
