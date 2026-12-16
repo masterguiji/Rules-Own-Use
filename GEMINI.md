@@ -42,7 +42,7 @@
   - 美国本土金融：银行、信用卡、券商、FICO 与三大征信局、税务及反欺诈/KYC 基础设施
 - **明确排除项（禁止擅自添加）**：
   - **不启用去广告规则**：不要添加 `Reject.list` 或任何广告拦截列表。
-  - **不代理微软常规流量**：不要添加 `Microsoft.list` 走 `PROXY`；在 `FINAL,PROXY` 架构下，通过纯域名 `OneDrive.list` 与 `Direct-Custom.list`（含微软核心 `DOMAIN-SUFFIX`）显式 `DIRECT`（置于 `AI.list`、`Github.list` 之后、`ProxyGFW.list` 之前），保持 Office / OneDrive / 系统更新直连，同时保证 GitHub 与 Copilot/AI 仍走美区代理。
+  - **不代理微软常规流量**：不要添加 `Microsoft.list` 走 `PROXY`；在 `FINAL,PROXY` 架构下，通过纯域名 `OneDrive.list` 与 `Direct-Custom.list`（含微软核心 `DOMAIN-SUFFIX`）显式 `DIRECT`（置于 `AI.list`、`Github.list` 之后、`Proxy.list` 之前），保持 Office / OneDrive / 系统更新直连，同时保证 GitHub 与 Copilot/AI 仍走美区代理。
   - **不将苹果服务导向香港或国内 CDN**：不要把 `AppleServers.list` 指向香港组，不要在 `[Host]` 中写入金山 CDN（`ks-cdn.com`）劫持 App Store。
   - **不破坏 Apple Intelligence 分流**：不要把 `sequoia.apple.com`、`sequoia.siri.apple.com`、`seed-sequoia.siri.apple.com` 加入 `skip-proxy`。
 
@@ -61,11 +61,11 @@
   - 优先使用 `Repcz/Tool` 的 `X` 分支，链接统一写为标准 Raw 直链格式：`https://raw.githubusercontent.com/Repcz/Tool/refs/heads/X/Shadowrocket/Rules/<Name>.list`（避免 `github.com/.../raw/...` 的 302 重定向）。
   - 禁止回退到已停更的 `blackmatrix7/ios_rule_script`。
 - **规则顺序与 Fake-IP 保护（严格遵守）**：
-  1. 顶部核心兜底 `DOMAIN-SUFFIX`（NotebookLM / Gemini Notebook：`notebooklm.google`、`notebooklm.google.com`、`notebook.google`、`notebook.google.com`、`labs.google`；Google / Firebase 防 `GEOIP,CN` 泄漏补齐：`app-analytics-services.com`、`app-analytics-services-att.com`、`app-measurement.com`、`app-measurement-cn.com`、`gstatic-cn.com`、`gvt1-cn.com`、`gvt2-cn.com`、`recaptcha-cn.net`、`firebase.io`、`firebase.dev`、`firebaseapp.com`；Copilot / AI：`copilot.microsoft.com`、`copilot.cloud.microsoft`、`copilot.com`、`copilot.ai`、`pixomi.ai`；北美流媒体及 CDN：`hulu.com`、`hulustream.com`、`huluim.com`、`peacocktv.com`、`paramountplus.com`、`cbsivideo.com`、`cbsaavideo.com`、`pplusstatic.com`、`max.com`）
+  1. 顶部核心兜底 `DOMAIN-SUFFIX`（NotebookLM / Gemini Notebook：`notebooklm.google`、`notebooklm.google.com`、`notebook.google`、`notebook.google.com`、`labs.google`；Google / Firebase 防 `GEOIP,CN` 泄漏补齐：`app-analytics-services.com`、`app-analytics-services-att.com`、`app-measurement-cn.com`、`gstatic-cn.com`、`gvt1-cn.com`、`gvt2-cn.com`、`recaptcha-cn.net`、`firebase.io`、`firebase.dev`；Copilot / AI：`copilot.microsoft.com`、`copilot.cloud.microsoft`、`copilot.com`、`copilot.ai`、`pixomi.ai`；北美流媒体及 CDN：`hulu.com`、`hulustream.com`、`huluim.com`、`peacocktv.com`、`paramountplus.com`、`cbsivideo.com`、`cbsaavideo.com`、`pplusstatic.com`、`max.com`）
   2. 自定义美国金融规则（`USA-SS.list`）
   3. 主流海外 / AI / 流媒体 / 苹果美区 / GitHub `RULE-SET`（全部 `PROXY`）
-  4. 微软常规流量与自定义纯域名直连（`OneDrive.list` + `Direct-Custom.list`；全部为纯域名规则、无任何 IP/GEOIP，不触发本地 DNS；必须位于 `AI.list`/`Github.list` 之后、`ProxyGFW.list` 之前，以压制通用代理规则中的微软及美国签证域）
-  5. 通用海外代理（`ProxyGFW.list`，轻量替代 `Proxy.list` 并覆盖 Facebook / Twitter 核心域）与 IP / DNS 泄漏检测域名（`PROXY`）
+  4. 微软常规流量与自定义纯域名直连（`OneDrive.list` + `Direct-Custom.list`；全部为纯域名规则、无任何 IP/GEOIP，不触发本地 DNS；必须位于 `AI.list`/`Github.list` 之后、`Proxy.list` 之前，以压制 `Proxy.list` 中的 `office365.com` 与 `state.gov`）
+  5. 通用海外代理（`Proxy.list`）与 IP / DNS 泄漏检测域名（`PROXY`）
   6. 国内直连与局域网规则（`Direct.list`、`ChinaDomain.list`、`Lan.list`、`GEOIP,CN,DIRECT`）——**必须排在全部 `PROXY` 规则之后**，禁止提前触发本地 DNS 解析污染 Fake-IP
   7. `FINAL,PROXY`
 - **`[URL Rewrite]`**：保持严格正则转义与边界（如 `^https?://(www\.)?g\.cn(?:/|$)`）；为保障银行 App 安全不开启 `[MITM]`。
@@ -123,7 +123,7 @@
    *要求*：全部检查均无异常输出。
 
 4. **规则顺序校验**：
-   确认 `config-shadowrocket` 中 `Direct.list`、`ChinaDomain.list`、`Lan.list` 与 `GEOIP,CN,DIRECT` 的行号全部大于最后一条 `PROXY` 规则的行号（`FINAL,PROXY` 除外），且 `Direct-Custom.list` 位于 `ProxyGFW.list` 之前。
+   确认 `config-shadowrocket` 中 `Direct.list`、`ChinaDomain.list`、`Lan.list` 与 `GEOIP,CN,DIRECT` 的行号全部大于最后一条 `PROXY` 规则的行号（`FINAL,PROXY` 除外），且 `Direct-Custom.list` 位于 `Proxy.list` 之前。
 
 5. **`config/passwall2` 脱敏、顺序与双端同步校验**：
    确认 `config/passwall2` 仅包含 `config shunt_rules` 区块、`AppleUpdate` 位于 `USA` 之前、`QUIC` 位于 `Direct` 之后，`USBanks` 与 `USA-SS.list` 100% 一致，且 `Direct` 完整包含 `Direct-Custom.list` 的全部域名。
