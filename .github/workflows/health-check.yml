@@ -40,25 +40,25 @@ jobs:
           fi
           echo "PASS: Sensitive info scan (0 matches)"
 
-      - name: 2. Remote RULE-SET Connectivity Check (with retry)
+      - name: 2. Remote RULE-SET & DOMAIN-SET Connectivity Check (with retry)
         run: |
           set -euo pipefail
           failed=0
-          urls=$(grep -E '^RULE-SET,' config-shadowrocket | grep -oE 'https://[^, ]+' | sort -u)
+          urls=$(grep -E '^(RULE-SET|DOMAIN-SET),' config-shadowrocket | grep -oE 'https://[^, ]+' | sort -u)
           total=$(printf '%s\n' "$urls" | wc -l)
-          echo "Checking $total RULE-SET URLs..."
+          echo "Checking $total remote rule-set/domain-set URLs..."
           while IFS= read -r url; do
             code=$(curl -sSL --retry 3 --retry-delay 2 --retry-all-errors -o /dev/null -w '%{http_code}' --max-time 20 "$url" || echo "000")
             echo "  $code $url"
             if [ "$code" != "200" ]; then
-              echo "::error::RULE-SET check failed ($code): $url"
+              echo "::error::Remote rule URL check failed ($code): $url"
               failed=1
             fi
           done <<EOF
           $urls
           EOF
           [ "$failed" -eq 0 ]
-          echo "PASS: All $total RULE-SET URLs returned HTTP 200"
+          echo "PASS: All $total remote rule URLs returned HTTP 200"
 
       - name: 3. Custom Lists, Rule Order & Passwall 2 Sync Validation
         run: |
@@ -131,11 +131,14 @@ jobs:
                       return i
               return None
 
-          dc_ln = find_line("Direct-Custom.list,DIRECT")
+          ai_ln = find_line("AI.list,PROXY")
+          gg_ln = find_line("Google.list,PROXY")
+          gg_cn_ln = find_line("Loyalsoldier/surge-rules/release/google.txt,PROXY")
+          gh_ln = find_line("Github.list,PROXY")
           od_ln = find_line("OneDrive.list,DIRECT")
-          proxy_ln = find_line("Proxy.list,PROXY")
+          dc_ln = find_line("Direct-Custom.list,DIRECT")
           direct_ln = find_line("Direct.list,DIRECT")
-          cn_ln = find_line("ChinaDomain.list,DIRECT")
+          cn_tld_ln = find_line("DOMAIN-SUFFIX,cn,DIRECT")
           lan_ln = find_line("Lan.list,DIRECT")
           geoip_ln = find_line("GEOIP,CN,DIRECT")
           final_ln = find_line("FINAL,PROXY")
@@ -145,11 +148,14 @@ jobs:
           )
 
           for name, ln in [
+              ("AI.list", ai_ln),
+              ("Google.list", gg_ln),
+              ("Loyalsoldier/google.txt", gg_cn_ln),
+              ("Github.list", gh_ln),
               ("OneDrive.list", od_ln),
               ("Direct-Custom.list", dc_ln),
-              ("Proxy.list", proxy_ln),
               ("Direct.list", direct_ln),
-              ("ChinaDomain.list", cn_ln),
+              ("DOMAIN-SUFFIX,cn,DIRECT", cn_tld_ln),
               ("Lan.list", lan_ln),
               ("GEOIP,CN,DIRECT", geoip_ln),
               ("FINAL,PROXY", final_ln),
@@ -157,11 +163,17 @@ jobs:
               if ln is None:
                   errors.append(f"config-shadowrocket: missing rule '{name}'")
 
-          if dc_ln and proxy_ln and not (dc_ln < proxy_ln):
-              errors.append(f"config-shadowrocket: Direct-Custom.list (L{dc_ln}) must be before Proxy.list (L{proxy_ln})")
-          if od_ln and proxy_ln and not (od_ln < proxy_ln):
-              errors.append(f"config-shadowrocket: OneDrive.list (L{od_ln}) must be before Proxy.list (L{proxy_ln})")
-          for name, ln in [("Direct.list", direct_ln), ("ChinaDomain.list", cn_ln), ("Lan.list", lan_ln), ("GEOIP,CN,DIRECT", geoip_ln)]:
+          if ai_ln and gh_ln and od_ln and dc_ln:
+              if not (max(ai_ln, gh_ln) < min(od_ln, dc_ln)):
+                  errors.append(
+                      f"config-shadowrocket: OneDrive/Direct-Custom (L{od_ln}/L{dc_ln}) must be after AI/Github (L{ai_ln}/L{gh_ln})"
+                  )
+          for name, ln in [
+              ("Direct.list", direct_ln),
+              ("DOMAIN-SUFFIX,cn,DIRECT", cn_tld_ln),
+              ("Lan.list", lan_ln),
+              ("GEOIP,CN,DIRECT", geoip_ln),
+          ]:
               if ln and not (last_explicit_proxy < ln < final_ln):
                   errors.append(f"config-shadowrocket: {name} (L{ln}) must be after last PROXY (L{last_explicit_proxy}) and before FINAL (L{final_ln})")
 
