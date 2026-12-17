@@ -41,7 +41,7 @@
   - **偶用场景**：Claude、OpenAI、其余北美流媒体（Disney+、HBO / Max、Hulu、Peacock、Paramount+、Prime Video、Spotify US 等）与社交/开发工具（GitHub、Telegram、Twitter、Facebook）；偶用服务的非直连衍生域（自然落入 `FINAL,PROXY`）无需主动增补，遵循零无谓改动原则
 - **明确排除项（禁止擅自添加）**：
   - **不启用去广告规则**：不要添加 `Reject.list` 或任何广告拦截列表。
-  - **不代理微软常规流量**：不要添加 `Microsoft.list` 走 `PROXY`；在 `FINAL,PROXY` 架构下，通过纯域名 `OneDrive.list` 与 `Direct-Custom.list`（含微软核心 `DOMAIN-SUFFIX`）显式 `DIRECT`（置于 `AI.list`、`Github.list` 之后），保持 Office / OneDrive / 系统更新直连，同时保证 GitHub 与 Copilot/AI 仍走美区代理。
+  - **不代理微软常规流量**：不要添加 `Microsoft.list` 走 `PROXY`；在 `FINAL,PROXY` 架构下，通过纯域名 `OneDrive.list` 与 `Direct-Custom.list`（含微软核心 `DOMAIN-SUFFIX`）显式 `DIRECT`（置于 `AI.list`、`Github.list` 之后、`Proxy.list` 之前），保持 Office / OneDrive / 系统更新直连，同时保证 GitHub 与 Copilot/AI 仍走美区代理。
   - **不将苹果服务导向香港或国内 CDN**：不要把 `AppleServers.list` 指向香港组，不要在 `[Host]` 中写入金山 CDN（`ks-cdn.com`）劫持 App Store。
   - **不破坏 Apple Intelligence 分流**：不要把 `sequoia.apple.com`、`sequoia.siri.apple.com`、`seed-sequoia.siri.apple.com` 加入 `skip-proxy`。
 
@@ -57,16 +57,16 @@
   - `dns-server` 与 `fallback-dns-server` 保持纯 IP 字面量国内双厂商 DoH（`https://223.5.5.5/dns-query, https://1.12.12.12/dns-query` 与 `https://223.6.6.6/dns-query, https://120.53.53.53/dns-query`），既避免域名型 DoH 引导延迟，也避免 `1.1.1.1` 在国内超时/无中国 ECS 导致的 CDN 误绕路，且不回退至 `system` DNS
   - `always-real-ip` 必须保留 Netflix（`*.prod.cloud.netflix.com`、`appboot.netflix.com`、`*-appboot.netflix.com`）与 `stun.l.google.com`
 - **上游规则源规范**：
-  - 细粒度海外业务规则优先使用 `Repcz/Tool` 的 `X` 分支，链接统一写为标准 Raw 直链格式：`https://raw.githubusercontent.com/Repcz/Tool/refs/heads/X/Shadowrocket/Rules/<Name>.list`（避免 `github.com/.../raw/...` 的 302 重定向）。
-  - Google CN 端点防 `GEOIP,CN` 泄漏使用 `Loyalsoldier/surge-rules` 的 `release/google.txt`（`DOMAIN-SET`，每 12 小时从 `v2fly/domain-list-community` 自动构建），与 `Repcz` `Google.list` 互补。
+  - 细粒度海外业务与通用分流规则优先使用 `Repcz/Tool` 的 `X` 分支，链接统一写为标准 Raw 直链格式：`https://raw.githubusercontent.com/Repcz/Tool/refs/heads/X/Shadowrocket/Rules/<Name>.list`（避免 `github.com/.../raw/...` 的 302 重定向）。
+  - Google CN 端点防 `GEOIP,CN` 泄漏使用 `Loyalsoldier/surge-rules` 标准 `RULE-SET` 版 `release/ruleset/google.txt`（每日北京时间 06:30 从 `v2fly/domain-list-community` 自动构建），与 `Repcz` `Google.list` 及 `Proxy.list` 形成双重保险。
   - 禁止回退到已停更的 `blackmatrix7/ios_rule_script`。
 - **规则顺序与 Fake-IP 保护（严格遵守）**：
-  1. 顶部核心兜底 `DOMAIN-SUFFIX`（仅收纳上游遗漏、防 `GEOIP,CN` 泄漏或压制直连冲突的少量核心域，保持内联不另拆独立 `RULE-SET`，已被前置 `RULE-SET`/`DOMAIN-SET` 覆盖的域不重复写入）：NotebookLM / Gemini Notebook（`notebooklm.google`、`notebooklm.google.com`、`notebook.google`、`notebook.google.com`、`labs.google`）；Google / Firebase 补齐（`app-analytics-services.com`、`app-analytics-services-att.com`、`goog`、`firebase.io`、`firebase.dev`、`firebase.com`、`firebaseapp.com`、`firebaseio.com`）；Copilot / AI（`copilot.microsoft.com`、`copilot.cloud.microsoft`、`copilot.com`、`copilot.ai`、`pixomi.ai`）；北美流媒体及 CDN（`hulu.com`、`hulustream.com`、`huluim.com`、`peacocktv.com`、`paramountplus.com`、`cbsivideo.com`、`cbsaavideo.com`、`pplusstatic.com`、`max.com`）
+  1. 顶部核心兜底 `DOMAIN-SUFFIX`（仅收纳上游遗漏、防 `GEOIP,CN` 泄漏或压制直连冲突的少量核心域，保持内联不另拆独立 `RULE-SET`，已被前置 `RULE-SET` 覆盖的域不重复写入）：NotebookLM / Gemini Notebook（`notebooklm.google`、`notebooklm.google.com`、`notebook.google`、`notebook.google.com`、`labs.google`）；Google / Firebase 补齐（`app-analytics-services.com`、`app-analytics-services-att.com`、`firebase.io`、`firebase.dev`）；Copilot / AI（`copilot.microsoft.com`、`copilot.cloud.microsoft`、`copilot.com`、`copilot.ai`、`pixomi.ai`）；北美流媒体及 CDN（`hulu.com`、`hulustream.com`、`huluim.com`、`peacocktv.com`、`paramountplus.com`、`cbsivideo.com`、`cbsaavideo.com`、`pplusstatic.com`、`max.com`）
   2. 自定义美国金融规则（`USA-SS.list`）
-  3. 核心海外 AI / Google（`Google.list` + `DOMAIN-SET` `Loyalsoldier/google.txt`）/ 苹果美区 / 流媒体 / 音乐 / Telegram / GitHub（全部 `PROXY`，不引入重型 `Proxy.list`，其余低频海外站点由底部 `FINAL,PROXY` 兜底）
-  4. 微软常规流量与自定义纯域名直连（`OneDrive.list` + `Direct-Custom.list`；全部为纯域名规则、无任何 IP/GEOIP，不触发本地 DNS；必须位于 `AI.list`/`Github.list` 之后）
-  5. IP / DNS 泄漏检测域名（`PROXY`）
-  6. 国内直连与局域网规则（`Direct.list`、`DOMAIN-SUFFIX,cn,DIRECT`、`Lan.list`、`GEOIP,CN,DIRECT`）——**必须排在全部 `PROXY` 规则之后**，禁止提前触发本地 DNS 解析污染 Fake-IP；当前采用轻量化架构不挂载 `ChinaDomain.list`，**根据实际使用情况，若后续发现部分中国境内 App 出现绕路变慢或异常，可考虑在 `GEOIP,CN,DIRECT` 前加回 `ChinaDomain.list`（或按需增补单条直连规则）**
+  3. 主流海外 / AI / Google（`Google.list` + `Loyalsoldier/ruleset/google.txt`）/ 流媒体 / 苹果美区 / GitHub `RULE-SET`（全部 `PROXY`）
+  4. 微软常规流量与自定义纯域名直连（`OneDrive.list` + `Direct-Custom.list`；全部为纯域名规则、无任何 IP/GEOIP，不触发本地 DNS；必须位于 `AI.list`/`Github.list` 之后、`Proxy.list` 之前，以压制 `Proxy.list` 中的 `office365.com` 与 `state.gov`）
+  5. 通用海外代理（`Proxy.list`，保障 Netflix 等海外 App 伴随的 AWS / CDN / 第三方检测域不掉落至国内 DoH 导致地区暴露）与 IP / DNS 泄漏检测域名（`PROXY`）
+  6. 国内直连与局域网规则（`Direct.list`、`ChinaDomain.list`、`Lan.list`、`GEOIP,CN,DIRECT`）——**必须排在全部 `PROXY` 规则之后**，禁止提前触发本地 DNS 解析污染 Fake-IP
   7. `FINAL,PROXY`
 - **`[URL Rewrite]`**：保持严格正则转义与边界（如 `^https?://(www\.)?g\.cn(?:/|$)`）；为保障银行 App 安全不开启 `[MITM]`。
 
@@ -103,9 +103,9 @@
    ```
    *要求*：必须无任何匹配输出（退出码为 1）。
 
-2. **远程 `RULE-SET` / `DOMAIN-SET` 链接连通性校验**：
+2. **远程 `RULE-SET` 链接连通性校验**：
    ```bash
-   grep -E '^(RULE-SET|DOMAIN-SET),' config-shadowrocket | grep -oE 'https://[^, ]+' | sort -u | while read -r url; do
+   grep -E '^RULE-SET,' config-shadowrocket | grep -oE 'https://[^, ]+' | sort -u | while read -r url; do
      code=$(curl -sSL -o /dev/null -w '%{http_code}' --max-time 15 "$url")
      echo "$code $url"
    done
@@ -123,7 +123,7 @@
    *要求*：全部检查均无异常输出。
 
 4. **规则顺序与防 `GEOIP,CN` 泄漏校验**：
-   确认 `config-shadowrocket` 中 `OneDrive.list` 与 `Direct-Custom.list` 位于 `AI.list` / `Github.list` 之后，且 `Direct.list`、`DOMAIN-SUFFIX,cn,DIRECT`、`Lan.list` 与 `GEOIP,CN,DIRECT` 的行号全部大于最后一条 `PROXY` 规则的行号（`FINAL,PROXY` 除外）；如变更上游规则源或核心列表，须结合 `v2fly/domain-list-community` 核心分类差集与阿里 DoH 中国大陆 ECS（`223.5.5.0/24`）实测，确认无新增 `GEOIP,CN` 直连泄漏。
+   确认 `config-shadowrocket` 中 `OneDrive.list` 与 `Direct-Custom.list` 位于 `AI.list` / `Github.list` 之后、`Proxy.list` 之前，且 `Direct.list`、`ChinaDomain.list`、`Lan.list` 与 `GEOIP,CN,DIRECT` 的行号全部大于最后一条 `PROXY` 规则的行号（`FINAL,PROXY` 除外）；如变更通用代理列表或上游规则源，须结合 `v2fly/domain-list-community` 核心分类差集与阿里 DoH 中国大陆 ECS（`223.5.5.0/24`）实测，确认无新增 `GEOIP,CN` 直连泄漏。
 
 5. **`config/passwall2` 脱敏、顺序与双端同步校验**：
    确认 `config/passwall2` 仅包含 `config shunt_rules` 区块、`AppleUpdate` 位于 `USA` 之前、`QUIC` 位于 `Direct` 之后，`USBanks` 与 `USA-SS.list` 100% 一致，且 `Direct` 完整包含 `Direct-Custom.list` 的全部域名。
