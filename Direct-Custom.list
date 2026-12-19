@@ -10,6 +10,9 @@ DOMAIN-SUFFIX,office365.com
 DOMAIN-SUFFIX,office.net
 DOMAIN-SUFFIX,live.com
 DOMAIN-SUFFIX,outlook.com
+DOMAIN-SUFFIX,sharepoint.com
+DOMAIN-SUFFIX,sharepointonline.com
+DOMAIN-SUFFIX,windows.com
 DOMAIN-SUFFIX,windowsupdate.com
 DOMAIN-SUFFIX,msauth.net
 DOMAIN-SUFFIX,msftauth.net

@@ -140,6 +140,7 @@ jobs:
           proxy_ln = find_line("Proxy.list,PROXY")
           direct_ln = find_line("Direct.list,DIRECT")
           cn_ln = find_line("ChinaDomain.list,DIRECT")
+          cn_tld_ln = find_line("DOMAIN-SUFFIX,cn,DIRECT")
           lan_ln = find_line("Lan.list,DIRECT")
           geoip_ln = find_line("GEOIP,CN,DIRECT")
           final_ln = find_line("FINAL,PROXY")
@@ -158,6 +159,7 @@ jobs:
               ("Proxy.list", proxy_ln),
               ("Direct.list", direct_ln),
               ("ChinaDomain.list", cn_ln),
+              ("DOMAIN-SUFFIX,cn,DIRECT", cn_tld_ln),
               ("Lan.list", lan_ln),
               ("GEOIP,CN,DIRECT", geoip_ln),
               ("FINAL,PROXY", final_ln),
@@ -177,6 +179,7 @@ jobs:
           for name, ln in [
               ("Direct.list", direct_ln),
               ("ChinaDomain.list", cn_ln),
+              ("DOMAIN-SUFFIX,cn,DIRECT", cn_tld_ln),
               ("Lan.list", lan_ln),
               ("GEOIP,CN,DIRECT", geoip_ln),
           ]:
@@ -189,7 +192,7 @@ jobs:
           section_types = set(re.findall(r"^config\s+(\S+)", pw, re.M))
           if section_types != {"shunt_rules"}:
               errors.append(f"config/passwall2: forbidden UCI sections: {section_types}")
-          expected_order = ["USAI", "USTV", "USBanks", "AppleUpdate", "USA", "HongKong", "Direct", "QUIC"]
+          expected_order = ["USAI", "USTV", "USBanks", "AppleUpdate", "USA", "Direct", "QUIC"]
           actual_order = re.findall(r"^config shunt_rules '([^']+)'", pw, re.M)
           if actual_order != expected_order:
               errors.append(f"config/passwall2: rule order mismatch: got {actual_order}, expected {expected_order}")

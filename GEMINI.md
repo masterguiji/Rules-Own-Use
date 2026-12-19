@@ -66,7 +66,7 @@
   3. 主流海外 / AI / Google（`Google.list` + `Loyalsoldier/ruleset/google.txt`）/ 流媒体 / 苹果美区 / GitHub `RULE-SET`（全部 `PROXY`）
   4. 微软常规流量与自定义纯域名直连（`OneDrive.list` + `Direct-Custom.list`；全部为纯域名规则、无任何 IP/GEOIP，不触发本地 DNS；必须位于 `AI.list`/`Github.list` 之后、`Proxy.list` 之前，以压制 `Proxy.list` 中的 `office365.com` 与 `state.gov`）
   5. 通用海外代理（`Proxy.list`，保障 Netflix 等海外 App 伴随的 AWS / CDN / 第三方检测域不掉落至国内 DoH 导致地区暴露）与 IP / DNS 泄漏检测域名（`PROXY`）
-  6. 国内直连与局域网规则（`Direct.list`、`ChinaDomain.list`、`Lan.list`、`GEOIP,CN,DIRECT`）——**必须排在全部 `PROXY` 规则之后**，禁止提前触发本地 DNS 解析污染 Fake-IP
+  6. 国内直连与局域网规则（`Direct.list`、`ChinaDomain.list`、`DOMAIN-SUFFIX,cn,DIRECT`、`Lan.list`、`GEOIP,CN,DIRECT`）——**必须排在全部 `PROXY` 规则之后**，禁止提前触发本地 DNS 解析污染 Fake-IP
   7. `FINAL,PROXY`
 - **`[URL Rewrite]`**：保持严格正则转义与边界（如 `^https?://(www\.)?g\.cn(?:/|$)`）；为保障银行 App 安全不开启 `[MITM]`。
 
@@ -81,9 +81,9 @@
 - **文件脱敏与格式**：仅包含标准 UCI `config shunt_rules` 区块，严禁写入非 UCI 文本头、`config global*` 或 `config nodes`。
 - **双端同步约束**：`USBanks` 必须与 `USA-SS.list` 保持 100% 同步；`Direct` 必须完整包含 `Direct-Custom.list` 的全部域名（微软常规 + 移民/签证/政府直连）。
 - **分流顺序与协议约束（严格遵守）**：
-  1. 规则顺序固定为：`USAI` → `USTV` → `USBanks` → `AppleUpdate` → `USA` → `HongKong` → `Direct` → `QUIC`
+  1. 规则顺序固定为：`USAI` → `USTV` → `USBanks` → `AppleUpdate` → `USA` → `Direct` → `QUIC`
   2. `AppleUpdate`（`geosite:apple-update`）**必须排在 `USA`（`geosite:apple`）之前**并绑定 `_direct`，防止苹果系统更新域名被 `geosite:apple` 截胡
-  3. `QUIC`（`udp/443` → `_blackhole`）**必须排在 `Direct` 之后**，且前置代理规则（`USAI`/`USTV`/`USBanks`/`USA`/`HongKong`）设为 `network 'tcp'`，避免误杀国内直连 QUIC，同时阻断海外代理 QUIC 回退 TCP
+  3. `QUIC`（`udp/443` → `_blackhole`）**必须排在 `Direct` 之后**，且前置代理规则（`USAI`/`USTV`/`USBanks`/`USA`）设为 `network 'tcp'`，避免误杀国内直连 QUIC，同时阻断海外代理 QUIC 回退 TCP
   4. 所有 `geosite:` 标签必须严格兼容最新 `Loyalsoldier/v2ray-rules-dat` 与 `v2fly/domain-list-community`（例如使用 `geosite:anthropic`、`geosite:google-gemini`、`geosite:apple`、`geosite:apple-update`、`geosite:onedrive`，不使用失效标签）
 - **路由器端配套运行基线（仅在路由器本地 UCI / LuCI 维护，严禁写入本仓库）**：
   - **嗅探覆盖目标**：开启 `passwall2.@global_xray[0].sniffing_override_dest='1'`（及 sing-box 的 `sniff_override_destination='1'`），避免 `routeOnly: true` 导致远端服务端基于域名的 WARP 出口分流失效或直连污染 IP
@@ -123,7 +123,7 @@
    *要求*：全部检查均无异常输出。
 
 4. **规则顺序与防 `GEOIP,CN` 泄漏校验**：
-   确认 `config-shadowrocket` 中 `OneDrive.list` 与 `Direct-Custom.list` 位于 `AI.list` / `Github.list` 之后、`Proxy.list` 之前，且 `Direct.list`、`ChinaDomain.list`、`Lan.list` 与 `GEOIP,CN,DIRECT` 的行号全部大于最后一条 `PROXY` 规则的行号（`FINAL,PROXY` 除外）；如变更通用代理列表或上游规则源，须结合 `v2fly/domain-list-community` 核心分类差集与阿里 DoH 中国大陆 ECS（`223.5.5.0/24`）实测，确认无新增 `GEOIP,CN` 直连泄漏。
+   确认 `config-shadowrocket` 中 `OneDrive.list` 与 `Direct-Custom.list` 位于 `AI.list` / `Github.list` 之后、`Proxy.list` 之前，且 `Direct.list`、`ChinaDomain.list`、`DOMAIN-SUFFIX,cn,DIRECT`、`Lan.list` 与 `GEOIP,CN,DIRECT` 的行号全部大于最后一条 `PROXY` 规则的行号（`FINAL,PROXY` 除外）；如变更通用代理列表或上游规则源，须结合 `v2fly/domain-list-community` 核心分类差集与阿里 DoH 中国大陆 ECS（`223.5.5.0/24`）实测，确认无新增 `GEOIP,CN` 直连泄漏。
 
 5. **`config/passwall2` 脱敏、顺序与双端同步校验**：
    确认 `config/passwall2` 仅包含 `config shunt_rules` 区块、`AppleUpdate` 位于 `USA` 之前、`QUIC` 位于 `Direct` 之后，`USBanks` 与 `USA-SS.list` 100% 一致，且 `Direct` 完整包含 `Direct-Custom.list` 的全部域名。
