@@ -77,6 +77,7 @@ DOMAIN-SUFFIX,whoer.com,PROXY
 # 6. 国内直连与局域网（置于全部 PROXY 规则之后，防止污染 Fake-IP）
 RULE-SET,https://raw.githubusercontent.com/Repcz/Tool/refs/heads/X/Shadowrocket/Rules/Direct.list,DIRECT
 RULE-SET,https://raw.githubusercontent.com/Repcz/Tool/refs/heads/X/Shadowrocket/Rules/ChinaDomain.list,DIRECT
+DOMAIN-SUFFIX,cn,DIRECT
 RULE-SET,https://raw.githubusercontent.com/Repcz/Tool/refs/heads/X/Shadowrocket/Rules/Lan.list,DIRECT
 GEOIP,CN,DIRECT
 

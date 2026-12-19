@@ -14,6 +14,7 @@ geosite:google-gemini
 gemini.google.com
 notebooklm.google
 notebooklm.google.com
+notebook.google
 notebook.google.com
 labs.google
 aistudio.google.com
@@ -277,20 +278,6 @@ config shunt_rules 'USA'
 geosite:amazon
 geosite:apple'
 
-config shunt_rules 'HongKong'
-	option remarks 'HongKong'
-	option network 'tcp'
-	option domain_list 'elsanow.io
-elsaspeak.com
-elsanow.co
-tinkercad.com
-onshape.com
-ixl.com
-poshenloh.com
-artofproblemsolving.com
-canva.com
-canva.me'
-
 config shunt_rules 'Direct'
 	option remarks 'Direct'
 	option network 'tcp,udp'
@@ -315,6 +302,9 @@ office365.com
 office.net
 live.com
 outlook.com
+sharepoint.com
+sharepointonline.com
+windows.com
 windowsupdate.com
 msauth.net
 msftauth.net
