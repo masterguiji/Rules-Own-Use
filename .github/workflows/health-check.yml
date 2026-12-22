@@ -218,9 +218,13 @@ jobs:
               pw_direct_list = [l.strip() for l in m_direct.group(1).splitlines() if l.strip()]
               if len(pw_direct_list) != len(set(pw_direct_list)):
                   errors.append("config/passwall2: duplicate entries in Direct")
-              missing_dc = lists["Direct-Custom.list"] - set(pw_direct_list)
-              if missing_dc:
-                  errors.append(f"config/passwall2 Direct missing Direct-Custom.list domains: {sorted(missing_dc)}")
+              pw_direct_custom = {d for d in pw_direct_list if not d.startswith("geosite:")}
+              if pw_direct_custom != lists["Direct-Custom.list"]:
+                  errors.append(
+                      f"config/passwall2 Direct custom domains out of sync with Direct-Custom.list: "
+                      f"missing={sorted(lists['Direct-Custom.list'] - pw_direct_custom)}, "
+                      f"extra={sorted(pw_direct_custom - lists['Direct-Custom.list'])}"
+                  )
 
           if errors:
               for e in errors:
