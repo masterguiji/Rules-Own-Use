@@ -79,7 +79,7 @@
 
 ### 4.3 `config/passwall2`（如存在）
 - **文件脱敏与格式**：仅包含标准 UCI `config shunt_rules` 区块，严禁写入非 UCI 文本头、`config global*` 或 `config nodes`。
-- **双端同步约束**：`USBanks` 必须与 `USA-SS.list` 保持 100% 同步；`Direct` 必须完整包含 `Direct-Custom.list` 的全部域名（微软常规 + 移民/签证/政府直连）。
+- **双端同步约束**：`USBanks` 必须与 `USA-SS.list` 保持 100% 同步；`Direct` 中的非 `geosite:` 自定义域名必须与 `Direct-Custom.list` 保持 100% 同步（微软常规 + 移民/签证/政府直连）。
 - **分流顺序与协议约束（严格遵守）**：
   1. 规则顺序固定为：`USAI` → `USTV` → `USBanks` → `AppleUpdate` → `USA` → `Direct` → `QUIC`
   2. `AppleUpdate`（`geosite:apple-update`）**必须排在 `USA`（`geosite:apple`）之前**并绑定 `_direct`，防止苹果系统更新域名被 `geosite:apple` 截胡
@@ -126,7 +126,7 @@
    确认 `config-shadowrocket` 中 `OneDrive.list` 与 `Direct-Custom.list` 位于 `AI.list` / `Github.list` 之后、`Proxy.list` 之前，且 `Direct.list`、`ChinaDomain.list`、`DOMAIN-SUFFIX,cn,DIRECT`、`Lan.list` 与 `GEOIP,CN,DIRECT` 的行号全部大于最后一条 `PROXY` 规则的行号（`FINAL,PROXY` 除外）；如变更通用代理列表或上游规则源，须结合 `v2fly/domain-list-community` 核心分类差集与阿里 DoH 中国大陆 ECS（`223.5.5.0/24`）实测，确认无新增 `GEOIP,CN` 直连泄漏。
 
 5. **`config/passwall2` 脱敏、顺序与双端同步校验**：
-   确认 `config/passwall2` 仅包含 `config shunt_rules` 区块、`AppleUpdate` 位于 `USA` 之前、`QUIC` 位于 `Direct` 之后，`USBanks` 与 `USA-SS.list` 100% 一致，且 `Direct` 完整包含 `Direct-Custom.list` 的全部域名。
+   确认 `config/passwall2` 仅包含 `config shunt_rules` 区块、`AppleUpdate` 位于 `USA` 之前、`QUIC` 位于 `Direct` 之后，`USBanks` 与 `USA-SS.list` 100% 一致，且 `Direct` 中的非 `geosite:` 自定义域名与 `Direct-Custom.list` 100% 一致。
 
 ---
 
