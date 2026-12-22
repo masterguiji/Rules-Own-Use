@@ -27,6 +27,7 @@
 | `USA-SS.list` | 自定义美国本土银行、券商、FICO 征信、报税及反欺诈/KYC 规则集 | 纯 `DOMAIN-SUFFIX,<domain>` |
 | `Direct-Custom.list` | 自定义强制直连规则集（微软常规流量、美国移民局/签证/政府缴费及加拿大/VFS 签证中心） | 纯 `DOMAIN-SUFFIX,<domain>`（严禁在行尾附加 `,DIRECT`） |
 | `config/passwall2` | OpenWrt Passwall 2 脱敏分流规则（可选维护） | 仅限 UCI `config shunt_rules` 区块 |
+| `scripts/pw2-update` | OpenWrt / Kwrt 路由器端 Passwall 2 自动同步脚本（原子替换、容灾回滚、保留最新 3 份备份） | 兼容 BusyBox `ash` 的 POSIX Shell（LF、零敏感信息） |
 | `.github/workflows/health-check.yml` | GitHub Actions 每日定时巡检与提交校验工作流 | YAML（异常时通过 GitHub 原生邮件告警） |
 | `GEMINI.md` | 本仓库维护与安全约束文档 | Markdown（严禁包含任何敏感信息） |
 
@@ -89,7 +90,8 @@
   - **嗅探覆盖目标**：开启 `passwall2.@global_xray[0].sniffing_override_dest='1'`（及 sing-box 的 `sniff_override_destination='1'`），避免 `routeOnly: true` 导致远端服务端基于域名的 WARP 出口分流失效或直连污染 IP
   - **DNS 与 IPv6 防泄漏**：在无公网 IPv6 环境下（`ip -6 addr show scope global` 输出为空）固定 `passwall2.@global[0].direct_dns_query_strategy='UseIPv4'`；若宽带下发了公网 IPv6，需在 LAN 关闭 RA/DHCPv6 下发或启用 `ipv6_tproxy='1'`
   - **分流绑定与节点参数**：在分流总节点中绑定 `AppleUpdate='_direct'`、`QUIC='_blackhole'`；`raw + xtls-rprx-vision` 节点关闭冲突的 `xmux` 并开启 `utls='1'`（`fingerprint='chrome'`）；仅在服务端部署正规 CA 证书且域名与 SNI 一致时才关闭 `tls_allowInsecure`（自签证书严禁关闭）
-  - **多台同构路由器同步策略**：系统、节点及设备 ACL 完全一致时，直接导出/恢复 Passwall 2 备份即可（完整包含 `global`、DNS 策略、嗅探参数与全部分流规则）；若备用路由器存在独立节点或设备 ACL，则在终端用兼容 BusyBox `ash` 的 UCI 脚本仅替换 `shunt_rules`（先自动备份原配置，替换后跑 `uci show passwall2` 语法校验，失败自动回滚），恢复后统一检查 `geosite.dat` 版本与 `ip -6 addr show scope global` 状态。
+  - **多台同构路由器同步策略**：系统、节点及设备 ACL 完全一致时，直接导出/恢复 Passwall 2 备份即可（完整包含 `global`、DNS 策略、嗅探参数与全部分流规则）；若备用路由器存在独立节点或设备 ACL，则在终端使用本仓库的 `scripts/pw2-update`（兼容 BusyBox `ash`，支持隔离 UCI 沙盒校验、原子写入、重启存活验收、自动回滚与仅保留最新 3 份备份），恢复后统一检查 `geosite.dat` 版本与 `ip -6 addr show scope global` 状态。
+  - **同步脚本一致性**：若变更 `config/passwall2` 的 `shunt_rules` 组名、数量或顺序，必须同步更新 `scripts/pw2-update` 中的必需分流组校验清单与 `myshunt` 绑定逻辑，并通过 `sh -n scripts/pw2-update` POSIX 语法检查。
 
 ---
 
@@ -125,8 +127,8 @@
 4. **规则顺序与防 `GEOIP,CN` 泄漏校验**：
    确认 `config-shadowrocket` 中 `OneDrive.list` 与 `Direct-Custom.list` 位于 `AI.list` / `Github.list` 之后、`Proxy.list` 之前，且 `Direct.list`、`ChinaDomain.list`、`DOMAIN-SUFFIX,cn,DIRECT`、`Lan.list` 与 `GEOIP,CN,DIRECT` 的行号全部大于最后一条 `PROXY` 规则的行号（`FINAL,PROXY` 除外）；如变更通用代理列表或上游规则源，须结合 `v2fly/domain-list-community` 核心分类差集与阿里 DoH 中国大陆 ECS（`223.5.5.0/24`）实测，确认无新增 `GEOIP,CN` 直连泄漏。
 
-5. **`config/passwall2` 脱敏、顺序与双端同步校验**：
-   确认 `config/passwall2` 仅包含 `config shunt_rules` 区块、`AppleUpdate` 位于 `USA` 之前、`QUIC` 位于 `Direct` 之后，`USBanks` 与 `USA-SS.list` 100% 一致，且 `Direct` 中的非 `geosite:` 自定义域名与 `Direct-Custom.list` 100% 一致。
+5. **`config/passwall2` 与 `scripts/pw2-update` 脱敏、顺序及同步校验**：
+   确认 `config/passwall2` 仅包含 `config shunt_rules` 区块、`AppleUpdate` 位于 `USA` 之前、`QUIC` 位于 `Direct` 之后，`USBanks` 与 `USA-SS.list` 100% 一致，`Direct` 中的非 `geosite:` 自定义域名与 `Direct-Custom.list` 100% 一致；同时确认 `scripts/pw2-update` 通过 `sh -n` POSIX 语法校验且其必需分流组清单与 `config/passwall2` 完全一致。
 
 ---
 

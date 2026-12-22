@@ -67,8 +67,8 @@ jobs:
 
           errors = []
 
-          # 3.1 Trailing spaces & CRLF check across tracked config/rule files
-          for fn in ["config-shadowrocket", "USA-SS.list", "Direct-Custom.list", "config/passwall2"]:
+          # 3.1 Trailing spaces & CRLF check across tracked config/rule/script files
+          for fn in ["config-shadowrocket", "USA-SS.list", "Direct-Custom.list", "config/passwall2", "scripts/pw2-update"]:
               with open(fn, "rb") as f:
                   raw = f.read()
               if b"\r" in raw:
@@ -226,6 +226,26 @@ jobs:
                       f"extra={sorted(pw_direct_custom - lists['Direct-Custom.list'])}"
                   )
 
+          # 3.5 scripts/pw2-update POSIX syntax & shunt_rules sync check
+          import subprocess
+          sh_res = subprocess.run(["sh", "-n", "scripts/pw2-update"], capture_output=True, text=True)
+          if sh_res.returncode != 0:
+              errors.append(f"scripts/pw2-update: POSIX syntax check failed: {sh_res.stderr.strip()}")
+          with open("scripts/pw2-update", encoding="utf-8") as f:
+              pw_script = f.read()
+          m_req = re.search(r'req\s*=\s*"([^"]+)"', pw_script)
+          if not m_req:
+              errors.append("scripts/pw2-update: missing required shunt groups list (req = \"...\")")
+          else:
+              script_groups = m_req.group(1).split()
+              if script_groups != expected_order:
+                  errors.append(
+                      f"scripts/pw2-update: req shunt groups {script_groups} out of sync with config/passwall2 {expected_order}"
+                  )
+          for grp in expected_order:
+              if f"passwall2.myshunt.{grp} " not in pw_script:
+                  errors.append(f"scripts/pw2-update: missing myshunt binding for '{grp}'")
+
           if errors:
               for e in errors:
                   print(f"::error::{e}")
@@ -234,7 +254,7 @@ jobs:
           print(
               f"PASS: USA-SS.list ({len(lists['USA-SS.list'])}), "
               f"Direct-Custom.list ({len(lists['Direct-Custom.list'])}), "
-              f"config-shadowrocket order, and config/passwall2 sync all valid"
+              f"config-shadowrocket order, config/passwall2 sync, and scripts/pw2-update all valid"
           )
           PY
 

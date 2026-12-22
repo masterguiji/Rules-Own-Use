@@ -1,0 +1,571 @@
+#!/bin/sh
+# OpenWrt / Kwrt Passwall 2 分流规则与基线参数安全自动同步脚本（兼容 BusyBox ash）
+# 用法:
+#   pw2-update           # 自动检测变更（规则或基线参数有漂移时才备份、更新并重启）
+#   pw2-update --force   # 强制重新拉取、校验基线、更新并重启
+
+set -eu
+
+# ==================== 基础配置 ====================
+REPO_URL="https://raw.githubusercontent.com/masterguiji/Rules-Own-Use/refs/heads/main/config/passwall2"
+CONF_DIR="/etc/config"
+CONF_FILE="$CONF_DIR/passwall2"
+LOCK_DIR="/var/lock/pw2-update.lock"
+LOCK_MAX_AGE=900          # 锁超时阈值（秒），防止异常掉电/卡死导致永久死锁
+KEEP_BACKUPS=3            # 同步成功后仅保留最新 3 份备份
+MIN_CONF_FREE_KB=512      # /etc/config 所在分区最低剩余空间（KB）
+MIN_TMP_FREE_KB=2048      # /tmp 所在分区最低剩余空间（KB）
+DOWNLOAD_TIMEOUT=60       # 单次下载最大耗时（秒）
+RESTART_TIMEOUT=60        # 重启服务看门狗超时（秒）
+HEALTH_WAIT_SEC=15        # 重启后等待内核拉起的最长时间（秒）
+FORCE=0
+WORKDIR=""
+SANDBOX_CFG=""
+SANDBOX_DELTA=""
+LOCK_ACQUIRED=0
+
+# ==================== 参数解析 ====================
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --force|-f) FORCE=1 ;;
+        --help|-h)
+            echo "Usage: $0 [--force|-f]"
+            exit 0
+            ;;
+        *)
+            echo "Unknown argument: $1" >&2
+            exit 2
+            ;;
+    esac
+    shift
+done
+
+# ==================== 日志与清理 ====================
+log_msg() {
+    level="$1"; shift
+    msg="$*"
+    # 写入 OpenWrt syslog（内存环形缓冲，不占闪存），可用 logread -e pw2-update 查看
+    if command -v logger >/dev/null 2>&1; then
+        logger -t pw2-update -p "daemon.$level" "$msg" 2>/dev/null || true
+    fi
+    # 交互终端输出全部信息；cron 后台运行仅在告警/报错时输出
+    if [ -t 1 ] || [ "$level" = "err" ] || [ "$level" = "warning" ]; then
+        printf '[%s] [%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$level" "$msg"
+    fi
+}
+
+cleanup() {
+    [ -n "$WORKDIR" ] && [ -d "$WORKDIR" ] && rm -rf "$WORKDIR"
+    rm -f "$CONF_DIR/.passwall2.new.$$" \
+          "$CONF_DIR/.passwall2.bak.tmp.$$" \
+          "$CONF_DIR/.passwall2.rb.$$" \
+          "$CONF_DIR/.pw2_rw_test.$$" 2>/dev/null || true
+    if [ "$LOCK_ACQUIRED" -eq 1 ]; then
+        rm -rf "$LOCK_DIR" 2>/dev/null || true
+    fi
+}
+trap cleanup EXIT INT TERM HUP
+
+# ==================== 工具函数 ====================
+calc_hash() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum | awk '{print $1}'
+    else
+        md5sum | awk '{print $1}'
+    fi
+}
+
+free_kb() {
+    # END 兼容设备路径过长导致 df -k 折行的情况
+    df -k "$1" 2>/dev/null | awk 'END {print $(NF-2)}'
+}
+
+# 隔离沙盒 UCI 操作（config 与 delta 均在 /tmp，绝不干扰线上 /etc/config 与 LuCI 的 /tmp/.uci）
+uci_sb() {
+    uci -c "$SANDBOX_CFG" -t "$SANDBOX_DELTA" "$@"
+}
+
+# 仅在值不同才执行 set，确保无变更时 uci_sb changes 为空
+uci_sb_ensure() {
+    key="$1"
+    want="$2"
+    cur="$(uci_sb -q get "$key" || true)"
+    if [ "$cur" != "$want" ]; then
+        uci_sb set "$key=$want"
+    fi
+}
+
+# 仅在存在该选项时才 delete
+uci_sb_del_if_exists() {
+    key="$1"
+    if uci_sb -q get "$key" >/dev/null 2>&1; then
+        uci_sb delete "$key"
+    fi
+}
+
+# 纯 POSIX 看门狗超时执行（兼容精简 BusyBox，防命令挂死）
+run_with_timeout() {
+    secs="$1"; shift
+    "$@" &
+    cmd_pid=$!
+    elapsed=0
+    while kill -0 "$cmd_pid" 2>/dev/null; do
+        if [ "$elapsed" -ge "$secs" ]; then
+            kill -TERM "$cmd_pid" 2>/dev/null || true
+            sleep 2
+            kill -KILL "$cmd_pid" 2>/dev/null || true
+            wait "$cmd_pid" 2>/dev/null || true
+            return 124
+        fi
+        sleep 1
+        elapsed=$((elapsed + 1))
+    done
+    rc=0
+    wait "$cmd_pid" || rc=$?
+    return "$rc"
+}
+
+# 原子排他锁（防并发冲突 + 自动清理掉电/卡死残留死锁）
+acquire_lock() {
+    mkdir -p "$(dirname "$LOCK_DIR")"
+    if mkdir "$LOCK_DIR" 2>/dev/null; then
+        printf '%s %s\n' "$$" "$(date +%s)" > "$LOCK_DIR/info"
+        LOCK_ACQUIRED=1
+        return 0
+    fi
+
+    [ -f "$LOCK_DIR/info" ] || sleep 1
+
+    old_pid=""
+    old_ts=0
+    if [ -f "$LOCK_DIR/info" ]; then
+        old_pid=$(awk '{print $1}' "$LOCK_DIR/info" 2>/dev/null || true)
+        old_ts=$(awk '{print $2}' "$LOCK_DIR/info" 2>/dev/null || true)
+    fi
+    case "$old_ts" in ''|*[!0-9]*) old_ts=0 ;; esac
+    case "$old_pid" in ''|*[!0-9]*) old_pid="" ;; esac
+
+    now_ts=$(date +%s)
+    age=$((now_ts - old_ts))
+    if [ -n "$old_pid" ] && kill -0 "$old_pid" 2>/dev/null && [ "$age" -lt "$LOCK_MAX_AGE" ]; then
+        log_msg info "已有同步进程在运行 (PID=$old_pid, 已运行 ${age}s)，跳过本次执行"
+        exit 0
+    fi
+
+    log_msg warning "检测到残留僵尸锁 (PID=${old_pid:-unknown}, age=${age}s)，自动清理"
+    rm -rf "$LOCK_DIR"
+    if mkdir "$LOCK_DIR" 2>/dev/null; then
+        printf '%s %s\n' "$$" "$(date +%s)" > "$LOCK_DIR/info"
+        LOCK_ACQUIRED=1
+        return 0
+    fi
+
+    log_msg err "无法获取执行锁，中止"
+    exit 1
+}
+
+# 引号感知的 shunt_rules 提取（兼容 BusyBox awk）
+extract_shunt_rules() {
+    awk '
+    BEGIN { in_shunt = 0; in_quote = 0 }
+    {
+        if (in_quote == 0 && $0 ~ /^config[[:space:]]+/) {
+            if ($0 ~ /^config[[:space:]]+shunt_rules([[:space:]]|$)/) {
+                in_shunt = 1
+            } else {
+                in_shunt = 0
+            }
+        }
+        if (in_shunt) print
+        if ($0 !~ /^[[:space:]]*#/) {
+            line = $0
+            n = gsub(/\047/, "", line)
+            if (n % 2 == 1) in_quote = 1 - in_quote
+        }
+    }
+    ' "$1"
+}
+
+# 剥离原有 shunt_rules（完整保留 global / nodes / myshunt / acl，并消除末尾多余空行）
+strip_shunt_rules() {
+    awk '
+    BEGIN { in_shunt = 0; in_quote = 0; buf = ""; printed = 0 }
+    {
+        if (in_quote == 0 && $0 ~ /^config[[:space:]]+/) {
+            if ($0 ~ /^config[[:space:]]+shunt_rules([[:space:]]|$)/) {
+                in_shunt = 1
+            } else {
+                in_shunt = 0
+            }
+        }
+        if (!in_shunt) {
+            if ($0 ~ /^[[:space:]]*$/) {
+                buf = buf "\n"
+            } else {
+                if (printed) printf "%s", buf
+                print $0
+                buf = ""
+                printed = 1
+            }
+        }
+        if ($0 !~ /^[[:space:]]*#/) {
+            line = $0
+            n = gsub(/\047/, "", line)
+            if (n % 2 == 1) in_quote = 1 - in_quote
+        }
+    }
+    ' "$1"
+}
+
+# 忽略注释、空行、缩进差异，精确比对实质分流内容是否变化（免疫 LuCI uci commit 格式化差异）
+normalize_uci() {
+    awk '
+    /^[[:space:]]*#/ { next }
+    /^[[:space:]]*$/ { next }
+    {
+        gsub(/^[[:space:]]+|[[:space:]]+$/, "")
+        print
+    }
+    '
+}
+
+# 严格校验远端下载的分流规则文件（防劫持、截断、敏感注入、顺序错乱）
+validate_remote() {
+    f="$1"
+    [ -s "$f" ] || { log_msg err "远端文件为空"; return 1; }
+
+    sz=$(wc -c < "$f")
+    if [ "$sz" -lt 500 ] || [ "$sz" -gt 524288 ]; then
+        log_msg err "远端文件体积异常 (${sz} bytes)，拒绝应用"
+        return 1
+    fi
+
+    if grep -q "$(printf '\r')" "$f"; then
+        log_msg err "远端文件包含 CRLF 换行，拒绝应用"
+        return 1
+    fi
+
+    if grep -qiE '<!doctype|<html|<head|404: not found' "$f"; then
+        log_msg err "远端返回疑似 HTML 错误页，拒绝应用"
+        return 1
+    fi
+
+    if grep -qE '(vle[s]s://|vme[s]s://|troja[n]://|s[s]://|Pri[v]ateKey|Pub[l]icKey|Sho[r]tId)' "$f"; then
+        log_msg err "远端文件触发敏感凭据红线，拒绝应用"
+        return 1
+    fi
+
+    # 仅允许 config shunt_rules 区块，严禁篡改 nodes / global / acl
+    bad_sec=$(awk '
+        BEGIN { in_quote = 0 }
+        {
+            if (in_quote == 0 && $0 ~ /^config[[:space:]]+/) {
+                if ($0 !~ /^config[[:space:]]+shunt_rules[[:space:]]+\047[A-Za-z0-9_-]+\047[[:space:]]*$/) {
+                    print $0
+                }
+            }
+            if ($0 !~ /^[[:space:]]*#/) {
+                line = $0
+                n = gsub(/\047/, "", line)
+                if (n % 2 == 1) in_quote = 1 - in_quote
+            }
+        }
+    ' "$f")
+    if [ -n "$bad_sec" ]; then
+        log_msg err "远端文件含非法 UCI 区块: $bad_sec"
+        return 1
+    fi
+
+    # 单引号必须成对闭合（防下载截断）
+    q_parity=$(awk '
+        BEGIN { q = 0 }
+        /^[[:space:]]*#/ { next }
+        { n = gsub(/\047/, "", $0); q = (q + n) % 2 }
+        END { print q }
+    ' "$f")
+    if [ "$q_parity" != "0" ]; then
+        log_msg err "远端文件引号未闭合（疑似下载截断），拒绝应用"
+        return 1
+    fi
+
+    # 校验核心 7 个分流组存在与关键顺序（AppleUpdate < USA，Direct < QUIC）
+    if ! awk '
+        /^config shunt_rules \047[A-Za-z0-9_-]+\047[[:space:]]*$/ {
+            name = $0
+            sub(/^config shunt_rules \047/, "", name)
+            sub(/\047[[:space:]]*$/, "", name)
+            pos[name] = NR
+        }
+        END {
+            req = "USAI USTV USBanks AppleUpdate USA Direct QUIC"
+            n = split(req, arr, " ")
+            for (i = 1; i <= n; i++) {
+                if (!(arr[i] in pos)) exit 1
+            }
+            if (pos["AppleUpdate"] >= pos["USA"]) exit 1
+            if (pos["Direct"] >= pos["QUIC"]) exit 1
+        }
+    ' "$f" >/dev/null; then
+        log_msg err "远端文件缺少必需分流组或顺序非法（需满足 AppleUpdate < USA 且 Direct < QUIC）"
+        return 1
+    fi
+
+    return 0
+}
+
+# 在隔离沙盒中执行嗅探覆盖、myshunt 分流绑定与 Vision 节点参数加固
+enforce_baseline_in_sandbox() {
+    if uci_sb -q get passwall2.@global_xray[0] >/dev/null 2>&1; then
+        uci_sb_ensure passwall2.@global_xray[0].sniffing_override_dest 1
+    fi
+    if uci_sb -q get passwall2.@global_singbox[0] >/dev/null 2>&1; then
+        uci_sb_ensure passwall2.@global_singbox[0].sniff_override_destination 1
+    fi
+
+    if uci_sb -q get passwall2.myshunt >/dev/null 2>&1; then
+        uci_sb_ensure passwall2.myshunt.USAI _default
+        uci_sb_ensure passwall2.myshunt.USTV _default
+        uci_sb_ensure passwall2.myshunt.USBanks _default
+        uci_sb_ensure passwall2.myshunt.AppleUpdate _direct
+        uci_sb_ensure passwall2.myshunt.USA _default
+        uci_sb_ensure passwall2.myshunt.Direct _direct
+        uci_sb_ensure passwall2.myshunt.QUIC _blackhole
+        # 清理已废弃的历史绑定项
+        uci_sb_del_if_exists passwall2.myshunt.UDP
+        uci_sb_del_if_exists passwall2.myshunt.HongKong
+    else
+        log_msg warning "未找到名为 myshunt 的分流总节点，请在 LuCI 手动核对 AppleUpdate/QUIC 绑定"
+    fi
+
+    for n in $(uci_sb show passwall2 | sed -n "s/^passwall2\.\([^.=]*\)=nodes$/\1/p"); do
+        proto="$(uci_sb -q get "passwall2.$n.protocol" || true)"
+        flow="$(uci_sb -q get "passwall2.$n.flow" || true)"
+        trans="$(uci_sb -q get "passwall2.$n.transport" || true)"
+        if [ "$proto" = "vless" ] && [ "$flow" = "xtls-rprx-vision" ] && [ "$trans" = "raw" ]; then
+            if [ "$(uci_sb -q get "passwall2.$n.xmux" || true)" = "1" ]; then
+                uci_sb set "passwall2.$n.xmux=0"
+            fi
+            if [ "$(uci_sb -q get "passwall2.$n.utls" || true)" != "1" ]; then
+                uci_sb set "passwall2.$n.utls=1"
+                uci_sb set "passwall2.$n.fingerprint=chrome"
+            fi
+        fi
+    done
+}
+
+# 原子写入文件（同分区临时文件 + 600权限 + 字节校验 + sync + 原子mv + sync，防断电半写）
+atomic_install() {
+    src="$1"
+    dst="$2"
+    tmp_dst="$3"
+    cp "$src" "$tmp_dst"
+    chmod 600 "$tmp_dst"
+    src_sz=$(wc -c < "$src")
+    dst_sz=$(wc -c < "$tmp_dst")
+    if [ "$src_sz" -ne "$dst_sz" ] || [ "$dst_sz" -eq 0 ]; then
+        rm -f "$tmp_dst"
+        return 1
+    fi
+    sync
+    mv -f "$tmp_dst" "$dst"
+    sync
+    return 0
+}
+
+# 检测 Passwall 2 内核是否存活（兼容无 pgrep 的精简 OpenWrt）
+is_pw2_core_alive() {
+    if command -v pgrep >/dev/null 2>&1; then
+        pgrep xray >/dev/null 2>&1 || pgrep sing-box >/dev/null 2>&1
+    elif command -v pidof >/dev/null 2>&1; then
+        pidof xray >/dev/null 2>&1 || pidof sing-box >/dev/null 2>&1
+    else
+        ps w 2>/dev/null | grep -E '[ /](xray|sing-box)([[:space:]]|$)' | grep -v grep >/dev/null 2>&1
+    fi
+}
+
+# 自动回滚（绝不清理任何备份）
+rollback_config() {
+    bak="$1"
+    log_msg err "触发自动回滚，正在恢复备份: $bak"
+    if atomic_install "$bak" "$CONF_FILE" "$CONF_DIR/.passwall2.rb.$$"; then
+        run_with_timeout "$RESTART_TIMEOUT" /etc/init.d/passwall2 restart >/dev/null 2>&1 || true
+        log_msg warning "已回滚至 $bak 并尝试重启 Passwall 2（本次保留全部旧备份）"
+    else
+        log_msg err "紧急告警：自动回滚写入失败，请手动执行 cp $bak $CONF_FILE && /etc/init.d/passwall2 restart"
+    fi
+}
+
+# ==================== 主流程 ====================
+acquire_lock
+
+# 1. 前置环境健康检查（NTP 时间、原配置完整性、/tmp 空间）
+cur_year=$(date +%Y)
+if [ "$cur_year" -lt 2024 ]; then
+    log_msg warning "系统时间未同步 (year=$cur_year)，跳过本次同步以防备份时间戳错乱"
+    exit 0
+fi
+
+if [ ! -s "$CONF_FILE" ]; then
+    log_msg err "当前配置 $CONF_FILE 不存在或为空，中止操作（请从最新备份手动恢复）"
+    exit 1
+fi
+
+if ! uci show passwall2 >/dev/null 2>&1; then
+    log_msg err "当前 $CONF_FILE 已存在 UCI 语法错误，拒绝覆盖以免用坏配置挤掉良好备份"
+    exit 1
+fi
+
+tmp_free=$(free_kb /tmp)
+case "$tmp_free" in ''|*[!0-9]*) tmp_free=999999 ;; esac
+if [ "$tmp_free" -lt "$MIN_TMP_FREE_KB" ]; then
+    log_msg err "/tmp 剩余空间不足 (${tmp_free}KB < ${MIN_TMP_FREE_KB}KB)，中止"
+    exit 1
+fi
+
+# 2. 在内存 /tmp 中下载并严格校验远端规则（此时零闪存写入）
+WORKDIR=$(mktemp -d /tmp/pw2-update.XXXXXX)
+SANDBOX_CFG="$WORKDIR/uci_cfg"
+SANDBOX_DELTA="$WORKDIR/uci_delta"
+mkdir -p "$SANDBOX_CFG" "$SANDBOX_DELTA"
+REMOTE_FILE="$WORKDIR/remote.passwall2"
+
+log_msg info "正在检查 GitHub 最新 Passwall 2 分流规则..."
+if command -v curl >/dev/null 2>&1; then
+    if ! curl -fsSL --connect-timeout 15 --max-time "$DOWNLOAD_TIMEOUT" \
+        --retry 3 --retry-delay 5 "$REPO_URL" -o "$REMOTE_FILE" 2>/dev/null; then
+        log_msg warning "下载远端规则失败（断网或 GitHub 不可达），保持现状不变"
+        exit 1
+    fi
+elif command -v wget >/dev/null 2>&1; then
+    if ! run_with_timeout "$DOWNLOAD_TIMEOUT" wget -qO "$REMOTE_FILE" "$REPO_URL" 2>/dev/null; then
+        log_msg warning "wget 下载远端规则失败，保持现状不变"
+        exit 1
+    fi
+else
+    log_msg err "系统缺少 curl / wget，无法下载"
+    exit 1
+fi
+
+if ! validate_remote "$REMOTE_FILE"; then
+    exit 1
+fi
+
+# 3. 在隔离沙盒中合并规则 + 执行基线参数校验（全内存操作，不碰真实配置与 LuCI）
+LOCAL_HASH=$(extract_shunt_rules "$CONF_FILE" | normalize_uci | calc_hash)
+REMOTE_HASH=$(extract_shunt_rules "$REMOTE_FILE" | normalize_uci | calc_hash)
+
+{
+    strip_shunt_rules "$CONF_FILE"
+    printf '\n'
+    extract_shunt_rules "$REMOTE_FILE"
+} > "$SANDBOX_CFG/passwall2"
+
+if ! uci_sb show passwall2 >/dev/null 2>&1; then
+    log_msg err "预检失败：合并规则后未通过隔离 UCI 语法校验，中止写入"
+    exit 1
+fi
+
+enforce_baseline_in_sandbox
+BASELINE_DIFF=$(uci_sb changes passwall2 || true)
+
+# 4. 精准变更判定：分流规则无变化 且 基线参数已 100% 合规 -> 静默退出（零重启、零备份、零闪存磨损）
+if [ "$FORCE" -eq 0 ] && [ "$LOCAL_HASH" = "$REMOTE_HASH" ] && [ -z "$BASELINE_DIFF" ]; then
+    log_msg info "分流规则与基线参数均已是最新合规状态，无需更新与重启"
+    exit 0
+fi
+
+log_msg info "检测到规则或基线参数变更（或强制更新），正在沙盒提交并校验..."
+uci_sb commit passwall2
+
+# 核对合并提交后核心非分流区块（节点/全局）完整保留且语法合法
+OLD_NODES=$(grep -cE '^config[[:space:]]+nodes([[:space:]]|$)' "$CONF_FILE" || true)
+NEW_NODES=$(grep -cE '^config[[:space:]]+nodes([[:space:]]|$)' "$SANDBOX_CFG/passwall2" || true)
+OLD_GLOBAL=$(grep -cE '^config[[:space:]]+global([[:space:]]|$)' "$CONF_FILE" || true)
+NEW_GLOBAL=$(grep -cE '^config[[:space:]]+global([[:space:]]|$)' "$SANDBOX_CFG/passwall2" || true)
+if [ "$OLD_NODES" -ne "$NEW_NODES" ] || [ "$OLD_GLOBAL" -ne "$NEW_GLOBAL" ]; then
+    log_msg err "预检失败：节点或全局区块数量异常 (nodes:$OLD_NODES->$NEW_NODES, global:$OLD_GLOBAL->$NEW_GLOBAL)，中止"
+    exit 1
+fi
+
+if ! uci_sb show passwall2 >/dev/null 2>&1; then
+    log_msg err "预检失败：沙盒提交后 UCI 语法校验异常，中止写入"
+    exit 1
+fi
+
+# 5. 检查 /etc/config 剩余空间与可写性（防满盘 / 只读挂载）
+conf_free=$(free_kb "$CONF_DIR")
+case "$conf_free" in ''|*[!0-9]*) conf_free=999999 ;; esac
+if [ "$conf_free" -lt "$MIN_CONF_FREE_KB" ]; then
+    log_msg err "$CONF_DIR 剩余空间不足 (${conf_free}KB < ${MIN_CONF_FREE_KB}KB)，中止写入保护闪存"
+    exit 1
+fi
+
+if ! touch "$CONF_DIR/.pw2_rw_test.$$" 2>/dev/null; then
+    log_msg err "$CONF_DIR 不可写（可能已只读挂载），中止"
+    exit 1
+fi
+rm -f "$CONF_DIR/.pw2_rw_test.$$"
+
+# 6. 原子创建备份 & 原子替换真实配置（防断电写半截）
+BACKUP_FILE="$CONF_DIR/passwall2.bak.$(date '+%Y%m%d_%H%M%S')"
+if ! atomic_install "$CONF_FILE" "$BACKUP_FILE" "$CONF_DIR/.passwall2.bak.tmp.$$"; then
+    log_msg err "创建备份失败，中止更新"
+    exit 1
+fi
+log_msg info "已安全备份当前配置至: $BACKUP_FILE"
+
+PW2_ENABLED=$(uci -q get passwall2.@global[0].enabled || echo "0")
+
+if ! atomic_install "$SANDBOX_CFG/passwall2" "$CONF_FILE" "$CONF_DIR/.passwall2.new.$$"; then
+    log_msg err "原子写入新配置失败，原配置未受损"
+    exit 1
+fi
+
+if ! uci show passwall2 >/dev/null 2>&1; then
+    rollback_config "$BACKUP_FILE"
+    exit 1
+fi
+
+# 7. 带超时保护重启 Passwall 2 + 内核存活健康验收（失败则自动回滚）
+log_msg info "正在重启 Passwall 2..."
+if ! run_with_timeout "$RESTART_TIMEOUT" /etc/init.d/passwall2 restart >/dev/null 2>&1; then
+    log_msg err "Passwall 2 重启失败或超时 (${RESTART_TIMEOUT}s)"
+    rollback_config "$BACKUP_FILE"
+    exit 1
+fi
+
+if [ "$PW2_ENABLED" = "1" ]; then
+    alive=0
+    i=0
+    while [ "$i" -lt "$HEALTH_WAIT_SEC" ]; do
+        if is_pw2_core_alive; then
+            alive=1
+            break
+        fi
+        sleep 1
+        i=$((i + 1))
+    done
+    if [ "$alive" -ne 1 ]; then
+        log_msg err "Passwall 2 重启后 ${HEALTH_WAIT_SEC}s 内未检测到 xray/sing-box 存活进程"
+        rollback_config "$BACKUP_FILE"
+        exit 1
+    fi
+fi
+
+# 8. 仅在全部验收通过后，清理多余旧备份（按文件名时间戳倒序严格保留最新 3 份）
+pruned=0
+for old_bak in $(ls -1 "$CONF_DIR"/passwall2.bak.[0-9]* 2>/dev/null | sort -r | awk -v k="$KEEP_BACKUPS" 'NR > k'); do
+    if rm -f "$old_bak" 2>/dev/null; then
+        pruned=$((pruned + 1))
+    fi
+done
+sync
+
+log_msg info "Passwall 2 同步成功！（已保留最新 ${KEEP_BACKUPS} 份备份，本次清理 ${pruned} 份旧备份）"
+
+if [ -t 1 ]; then
+    echo "=== 生效验收 ==="
+    uci show passwall2 | grep -E '(=shunt_rules$|sniffing_override_dest|myshunt\.(AppleUpdate|QUIC|Direct|USBanks))' || true
+    echo "=== 当前保留的备份（最多 ${KEEP_BACKUPS} 份） ==="
+    ls -1 "$CONF_DIR"/passwall2.bak.[0-9]* 2>/dev/null | sort -r || true
+fi
