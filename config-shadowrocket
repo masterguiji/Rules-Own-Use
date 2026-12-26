@@ -25,6 +25,7 @@ DOMAIN-SUFFIX,notebooklm.google.com,PROXY
 DOMAIN-SUFFIX,notebook.google,PROXY
 DOMAIN-SUFFIX,notebook.google.com,PROXY
 DOMAIN-SUFFIX,labs.google,PROXY
+DOMAIN-SUFFIX,ai.dev,PROXY
 # 补齐上游遗漏的 Google/Firebase 测量与实验开关域（防 GEOIP,CN 泄漏）
 DOMAIN-SUFFIX,app-analytics-services.com,PROXY
 DOMAIN-SUFFIX,app-analytics-services-att.com,PROXY
